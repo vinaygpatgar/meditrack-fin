@@ -811,7 +811,13 @@
                 </div>
 
                 <div class="p-5 space-y-4">
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label for="useCategoryFilterSelect" class="block text-xs font-semibold text-slate-600 mb-1">Category / Condition</label>
+                      <select id="useCategoryFilterSelect" onchange="handleMedicineFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none">
+                        <option value="ALL">All Categories (General &amp; More)</option>
+                      </select>
+                    </div>
                     <div>
                       <label for="manufacturerFilterSelect" class="block text-xs font-semibold text-slate-600 mb-1">Brand / Manufacturer</label>
                       <select id="manufacturerFilterSelect" onchange="handleMedicineFilterChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none">
@@ -819,7 +825,7 @@
                       </select>
                     </div>
                     <div>
-                      <label for="medicineSearchInput" class="block text-xs font-semibold text-slate-600 mb-1">Search Medicine</label>
+                      <label for="medicineSearchInput" class="block text-xs font-semibold text-slate-600 mb-1">Search Medicine or Salt</label>
                       <input id="medicineSearchInput" type="text" oninput="handleMedicineFilterChange()" placeholder="Type medicine or salt name..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
                     </div>
                   </div>
@@ -829,6 +835,18 @@
                     <select id="medicineDropdown" onchange="handleMedicineSelection(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-teal-600 focus:outline-none">
                       <option value="">-- Select a medicine --</option>
                     </select>
+                  </div>
+
+                  <!-- Generic / Same-Salt Affordable Comparison Box -->
+                  <div id="saltComparisonPanel" class="hidden rounded-xl border border-teal-200 bg-white overflow-hidden shadow-sm">
+                    <div class="px-4 py-2.5 bg-teal-50 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-teal-800">Generic / Same-Salt Price Comparison</span>
+                        <p id="saltComparisonSubtitle" class="text-xs font-semibold text-slate-800">Composition: --</p>
+                      </div>
+                      <span id="saltComparisonCountBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-700 text-white">0 options</span>
+                    </div>
+                    <div id="saltComparisonList" class="divide-y divide-slate-100 max-h-52 overflow-y-auto custom-scrollbar"></div>
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
@@ -961,6 +979,19 @@
               General Health &amp; Report
             </button>
           </div>
+
+          <form onsubmit="handleAttachCaretakerFromPatient(event)" class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+            <label for="patientCaretakerAttachInput" class="text-xs font-semibold text-slate-700">Linked Caretaker Email:</label>
+            <input
+              id="patientCaretakerAttachInput"
+              type="email"
+              placeholder="Enter caretaker email to attach or update..."
+              class="flex-1 min-w-[200px] rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+            />
+            <button type="submit" class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition">
+              Save Caretaker Link
+            </button>
+          </form>
         </div>
 
         <!-- SMART PILLBOX LIVE STATUS (SHOWN ONLY IF LINKED) -->
@@ -1084,18 +1115,34 @@
       <!-- CARETAKER INTERFACE (CLEAN, NO FAKE MISSED DOSES)     -->
       <!-- ===================================================== -->
       <section id="viewCaretaker" class="space-y-5 hidden">
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="flex flex-wrap items-center gap-2.5">
-              <h2 id="caretakerPatientTitle" class="text-lg font-bold text-slate-900">Abdul Razak (Age 68)</h2>
-              <span id="caretakerContactBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-semibold">Caretaker Email: caretaker.abdul@gmail.com</span>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 id="caretakerPatientTitle" class="text-lg font-bold text-slate-900">Abdul Razak (Age 68)</h2>
+                <span id="caretakerContactBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-semibold">Caretaker Email: caretaker.abdul@gmail.com</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Monitoring Medicine Timings, Pill Count &amp; Missed Doses</p>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">Monitoring Medicine Timings, Pill Count, Missed Doses &amp; Overdose Alerts</p>
+            <div id="caretakerPatientSwitchWrap" class="hidden flex items-center gap-2">
+              <label for="caretakerPatientSelect" class="text-xs font-semibold text-slate-600">Patient:</label>
+              <select id="caretakerPatientSelect" onchange="handleCaretakerPatientSwitch(this.value)" class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"></select>
+            </div>
           </div>
-          <div id="caretakerPatientSwitchWrap" class="hidden flex items-center gap-2">
-            <label for="caretakerPatientSelect" class="text-xs font-semibold text-slate-600">Patient:</label>
-            <select id="caretakerPatientSelect" onchange="handleCaretakerPatientSwitch(this.value)" class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"></select>
-          </div>
+
+          <form onsubmit="handleAttachPatientToCaretaker(event)" class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+            <label for="attachPatientQueryInput" class="text-xs font-semibold text-slate-700">Attach Patient:</label>
+            <input
+              id="attachPatientQueryInput"
+              type="text"
+              placeholder="Enter Patient ID (PT-101), Name, or Email..."
+              class="flex-1 min-w-[200px] rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+            />
+            <button type="submit" class="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition">
+              + Attach Patient
+            </button>
+          </form>
+          <div id="caretakerLinkedPatientsChips" class="flex flex-wrap items-center gap-2"></div>
         </div>
 
         <!-- SMART PILLBOX LIVE STATUS FOR CARETAKER (SHOWN ONLY IF LINKED) -->
@@ -1116,7 +1163,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
             <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Remaining Pill Count</span>
             <p id="caretakerTotalPillsText" class="text-2xl font-extrabold text-slate-900 mt-1">0 Pills</p>
@@ -1127,11 +1174,7 @@
             <p id="caretakerMissedCountText" class="text-2xl font-extrabold text-amber-700 mt-1">0 Missed</p>
             <p id="caretakerMissedDetailText" class="text-xs text-amber-700/80 mt-0.5">No missed doses recorded</p>
           </div>
-          <div class="bg-white rounded-2xl border border-rose-200 shadow-sm p-4">
-            <span class="text-xs font-semibold text-rose-700 uppercase tracking-wider">Overdose Alert Status</span>
-            <p id="caretakerOverdoseCountText" class="text-2xl font-extrabold text-rose-700 mt-1">0 Alerts</p>
-            <p id="caretakerOverdoseDetailText" class="text-xs text-rose-700/80 mt-0.5">Within safe daily dosage</p>
-          </div>
+
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -1146,7 +1189,7 @@
                   <th class="py-3 px-4 font-semibold">Medicine Name</th>
                   <th class="py-3 px-4 font-semibold">Medicine Timing</th>
                   <th class="py-3 px-4 font-semibold">Pill Count</th>
-                  <th class="py-3 px-4 font-semibold">Missed / Overdose Status</th>
+                  <th class="py-3 px-4 font-semibold">Missed Dose Status</th>
                 </tr>
               </thead>
               <tbody id="caretakerMonitorTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
@@ -1302,16 +1345,19 @@
     // 1. FALLBACK INDIAN MEDICINES & INITIAL SEED DATA
     // =========================================================================
     const FALLBACK_MEDICINES = [
-      { id: 'MED-01', brandName: 'Dolo 650 Tablet', manufacturer: 'Micro Labs Ltd', salt: 'Paracetamol (650mg)', category: 'Fever & Pain', brandPackSize: 15, brandMrp: 33.75, defaultMeal: 'After Food' },
-      { id: 'MED-02', brandName: 'Augmentin 625 Duo Tablet', manufacturer: 'Glaxo SmithKline', salt: 'Amoxycillin (500mg) + Clavulanic Acid (125mg)', category: 'Antibiotic', brandPackSize: 10, brandMrp: 223.17, defaultMeal: 'After Food' },
-      { id: 'MED-03', brandName: 'Pan 40 Tablet', manufacturer: 'Alkem Laboratories', salt: 'Pantoprazole (40mg)', category: 'Acidity', brandPackSize: 15, brandMrp: 155.00, defaultMeal: '30 Mins Before Breakfast' },
-      { id: 'MED-04', brandName: 'Telma 40 Tablet', manufacturer: 'Glenmark Pharmaceuticals', salt: 'Telmisartan (40mg)', category: 'Hypertension', brandPackSize: 30, brandMrp: 216.72, defaultMeal: 'After Food' },
-      { id: 'MED-05', brandName: 'Glycomet-GP 2 Tablet PR', manufacturer: 'USV Ltd', salt: 'Glimepiride (2mg) + Metformin (500mg)', category: 'Diabetes', brandPackSize: 15, brandMrp: 189.00, defaultMeal: 'With Meals' },
-      { id: 'MED-06', brandName: 'Azithral 500 Tablet', manufacturer: 'Alembic Pharmaceuticals', salt: 'Azithromycin (500mg)', category: 'Antibiotic', brandPackSize: 5, brandMrp: 119.50, defaultMeal: 'After Food' },
-      { id: 'MED-07', brandName: 'Montair-LC Tablet', manufacturer: 'Cipla Ltd', salt: 'Levocetirizine (5mg) + Montelukast (10mg)', category: 'Allergy', brandPackSize: 15, brandMrp: 312.00, defaultMeal: 'At Bedtime' },
-      { id: 'MED-08', brandName: 'Zerodol-P Tablet', manufacturer: 'Ipca Laboratories', salt: 'Aceclofenac (100mg) + Paracetamol (325mg)', category: 'Pain Relief', brandPackSize: 10, brandMrp: 75.94, defaultMeal: 'After Food' },
-      { id: 'MED-09', brandName: 'Shelcal 500 Tablet', manufacturer: 'Torrent Pharmaceuticals', salt: 'Calcium (500mg) + Vitamin D3 (250IU)', category: 'Supplement', brandPackSize: 15, brandMrp: 163.45, defaultMeal: 'After Food' },
-      { id: 'MED-10', brandName: 'Ecosprin 75 Tablet', manufacturer: 'USV Ltd', salt: 'Aspirin (75mg)', category: 'Cardiac', brandPackSize: 14, brandMrp: 5.50, defaultMeal: 'After Food' }
+      { id: 'MED-01', brandName: 'Dolo 650 Tablet', manufacturer: 'Micro Labs Ltd', comp1: 'Paracetamol (650mg)', comp2: '', salt: 'Paracetamol (650mg)', category: 'Pain Relief & Fever', packLabel: 'strip of 15 tablets', brandPackSize: 15, brandMrp: 33.75, defaultMeal: 'After Food' },
+      { id: 'MED-01B', brandName: 'Calpol 650mg Tablet', manufacturer: 'Glaxo SmithKline Pharmaceuticals Ltd', comp1: 'Paracetamol (650mg)', comp2: '', salt: 'Paracetamol (650mg)', category: 'Pain Relief & Fever', packLabel: 'strip of 15 tablets', brandPackSize: 15, brandMrp: 30.90, defaultMeal: 'After Food' },
+      { id: 'MED-02', brandName: 'Augmentin 625 Duo Tablet', manufacturer: 'Glaxo SmithKline Pharmaceuticals Ltd', comp1: 'Amoxycillin  (500mg)', comp2: 'Clavulanic Acid (125mg)', salt: 'Amoxycillin (500mg) + Clavulanic Acid (125mg)', category: 'Bacterial Infection / Antibiotic', packLabel: 'strip of 10 tablets', brandPackSize: 10, brandMrp: 223.42, defaultMeal: 'After Food' },
+      { id: 'MED-02B', brandName: 'Moxikind-CV 625 Tablet', manufacturer: 'Mankind Pharma Ltd', comp1: 'Amoxycillin  (500mg)', comp2: 'Clavulanic Acid (125mg)', salt: 'Amoxycillin (500mg) + Clavulanic Acid (125mg)', category: 'Bacterial Infection / Antibiotic', packLabel: 'strip of 10 tablets', brandPackSize: 10, brandMrp: 185.00, defaultMeal: 'After Food' },
+      { id: 'MED-03', brandName: 'Pan 40 Tablet', manufacturer: 'Alkem Laboratories Ltd', comp1: 'Pantoprazole (40mg)', comp2: '', salt: 'Pantoprazole (40mg)', category: 'Acidity & Gastric Relief', packLabel: 'strip of 15 tablets', brandPackSize: 15, brandMrp: 155.00, defaultMeal: '30 Mins Before Breakfast' },
+      { id: 'MED-03B', brandName: 'Pantocid 40 Tablet', manufacturer: 'Sun Pharmaceutical Industries Ltd', comp1: 'Pantoprazole (40mg)', comp2: '', salt: 'Pantoprazole (40mg)', category: 'Acidity & Gastric Relief', packLabel: 'strip of 15 tablets', brandPackSize: 15, brandMrp: 148.50, defaultMeal: '30 Mins Before Breakfast' },
+      { id: 'MED-04', brandName: 'Telma 40 Tablet', manufacturer: 'Glenmark Pharmaceuticals Ltd', comp1: 'Telmisartan (40mg)', comp2: '', salt: 'Telmisartan (40mg)', category: 'Blood Pressure & Cardiac Care', packLabel: 'strip of 30 tablets', brandPackSize: 30, brandMrp: 216.72, defaultMeal: 'After Food' },
+      { id: 'MED-05', brandName: 'Glycomet-GP 2 Tablet PR', manufacturer: 'USV Ltd', comp1: 'Glimepiride (2mg)', comp2: 'Metformin (500mg)', salt: 'Glimepiride (2mg) + Metformin (500mg)', category: 'Diabetes Management', packLabel: 'strip of 15 tablets', brandPackSize: 15, brandMrp: 189.00, defaultMeal: 'With Meals' },
+      { id: 'MED-06', brandName: 'Azithral 500 Tablet', manufacturer: 'Alembic Pharmaceuticals Ltd', comp1: 'Azithromycin (500mg)', comp2: '', salt: 'Azithromycin (500mg)', category: 'Bacterial Infection / Antibiotic', packLabel: 'strip of 5 tablets', brandPackSize: 5, brandMrp: 132.36, defaultMeal: 'After Food' },
+      { id: 'MED-07', brandName: 'Montair-LC Tablet', manufacturer: 'Cipla Ltd', comp1: 'Levocetirizine (5mg)', comp2: 'Montelukast (10mg)', salt: 'Levocetirizine (5mg) + Montelukast (10mg)', category: 'Allergy & Cold Relief', packLabel: 'strip of 15 tablets', brandPackSize: 15, brandMrp: 312.00, defaultMeal: 'At Bedtime' },
+      { id: 'MED-08', brandName: 'Zerodol-P Tablet', manufacturer: 'Ipca Laboratories Ltd', comp1: 'Aceclofenac (100mg)', comp2: 'Paracetamol (325mg)', salt: 'Aceclofenac (100mg) + Paracetamol (325mg)', category: 'Pain Relief & Fever', packLabel: 'strip of 10 tablets', brandPackSize: 10, brandMrp: 75.94, defaultMeal: 'After Food' },
+      { id: 'MED-09', brandName: 'Shelcal 500 Tablet', manufacturer: 'Torrent Pharmaceuticals Ltd', comp1: 'Calcium (500mg)', comp2: 'Vitamin D3 (250IU)', salt: 'Calcium (500mg) + Vitamin D3 (250IU)', category: 'Vitamin & Supplement', packLabel: 'strip of 15 tablets', brandPackSize: 15, brandMrp: 163.45, defaultMeal: 'After Food' },
+      { id: 'MED-10', brandName: 'Ecosprin 75 Tablet', manufacturer: 'USV Ltd', comp1: 'Aspirin (75mg)', comp2: '', salt: 'Aspirin (75mg)', category: 'Cardiac & Blood Thinner', packLabel: 'strip of 14 tablets', brandPackSize: 14, brandMrp: 5.50, defaultMeal: 'After Food' }
     ];
 
     const INITIAL_DOCTORS = [
@@ -1335,131 +1381,9 @@
       }
     ];
 
-    const INITIAL_PATIENTS = [
-      {
-        id: 'PT-101',
-        name: 'Abdul Razak',
-        initials: 'AR',
-        age: 68,
-        email: 'abdul.razak@gmail.com',
-        caretakerEmail: 'caretaker.abdul@gmail.com',
-        caretakerPin: '123456',
-        pin: '123456',
-        pillboxId: null,
-        vitalsProfile: {
-          isConfigured: true,
-          bloodGroup: 'O+',
-          gender: 'Male',
-          heightCm: 170,
-          weightKg: 74,
-          allergies: 'Penicillin (Mild Rash)',
-          conditions: 'Type-2 Diabetes, Hypertension'
-        }
-      },
-      {
-        id: 'PT-102',
-        name: 'Lakshmi Narayana',
-        initials: 'LN',
-        age: 72,
-        email: 'lakshmi.narayana@gmail.com',
-        caretakerEmail: 'caretaker.lakshmi@gmail.com',
-        caretakerPin: '123456',
-        pin: '654321',
-        pillboxId: null,
-        vitalsProfile: {
-          isConfigured: true,
-          bloodGroup: 'B+',
-          gender: 'Female',
-          heightCm: 158,
-          weightKg: 61,
-          allergies: 'None Known',
-          conditions: 'Osteoarthritis, Calcium Deficiency'
-        }
-      }
-    ];
+    const INITIAL_PATIENTS = [];
 
-    const INITIAL_PRESCRIPTIONS = [
-      {
-        rxId: 'MT-2026-801',
-        patientId: 'PT-101',
-        patientName: 'Abdul Razak',
-        patientAge: 68,
-        date: '09 Dec 2026',
-        doctorId: 'DR-101',
-        doctor: 'Dr. Kiran V. Shanbhag',
-        doctorSpecialty: 'General Medicine & Cardiology',
-        doctorClinic: 'AITM Clinical Care Center, NH-66, Bhatkal, Karnataka 581320',
-        doctorContact: '+91 98450 12345',
-        doctorEmail: 'dr.kiran@gmail.com',
-        items: [
-          {
-            medId: 'MED-04',
-            medicineName: 'Telma 40 Tablet',
-            price: '₹216.72',
-            timing: '1-0-0 (Morning) · After Food',
-            quantity: '30',
-            remainingPills: 30,
-            takenToday: 0,
-            maxDailyDoses: 1,
-            missedCount: 0,
-            overdoseAlert: false
-          },
-          {
-            medId: 'MED-05',
-            medicineName: 'Glycomet-GP 2 Tablet PR',
-            price: '₹189.00',
-            timing: '1-0-1 (Morning & Night) · With Meals',
-            quantity: '15',
-            remainingPills: 15,
-            takenToday: 0,
-            maxDailyDoses: 2,
-            missedCount: 0,
-            overdoseAlert: false
-          }
-        ],
-        status: 'Active'
-      },
-      {
-        rxId: 'MT-2026-790',
-        patientId: 'PT-102',
-        patientName: 'Lakshmi Narayana',
-        patientAge: 72,
-        date: '08 Dec 2026',
-        doctorId: 'DR-101',
-        doctor: 'Dr. Kiran V. Shanbhag',
-        doctorSpecialty: 'General Medicine & Cardiology',
-        doctorClinic: 'AITM Clinical Care Center, NH-66, Bhatkal, Karnataka 581320',
-        doctorContact: '+91 98450 12345',
-        doctorEmail: 'dr.kiran@gmail.com',
-        items: [
-          {
-            medId: 'MED-08',
-            medicineName: 'Zerodol-P Tablet',
-            price: '₹75.94',
-            timing: '1-0-1 (Morning & Night) · After Food',
-            quantity: '10',
-            remainingPills: 10,
-            takenToday: 0,
-            maxDailyDoses: 2,
-            missedCount: 0,
-            overdoseAlert: false
-          },
-          {
-            medId: 'MED-09',
-            medicineName: 'Shelcal 500 Tablet',
-            price: '₹163.45',
-            timing: '1-0-0 (Morning) · After Food',
-            quantity: '15',
-            remainingPills: 15,
-            takenToday: 0,
-            maxDailyDoses: 1,
-            missedCount: 0,
-            overdoseAlert: false
-          }
-        ],
-        status: 'Active'
-      }
-    ];
+    const INITIAL_PRESCRIPTIONS = [];
 
     // =========================================================================
     // 2. APPLICATION STATE & SILENT CLOUD + LOCALSTORAGE PERSISTENCE
@@ -1541,16 +1465,13 @@
         if (savedPharms.length > 0) {
           state.pharmacists = mergeCollectionByKey(INITIAL_PHARMACISTS, savedPharms.map(normalizePharmacistRecord), 'id');
         }
-        if (Array.isArray(parsed.patients) && parsed.patients.length > 0) {
-          state.patients = mergeCollectionByKey(INITIAL_PATIENTS, parsed.patients, 'id').map((p) => {
-            const seed = INITIAL_PATIENTS.find((sp) => sp.id === p.id);
-            return {
-              ...p,
-              caretakerEmail: p.caretakerEmail || (seed ? seed.caretakerEmail : ''),
-              caretakerPin: p.caretakerPin || '123456',
-              pillboxId: p.pillboxId || null
-            };
-          });
+        if (Array.isArray(parsed.patients)) {
+          state.patients = parsed.patients.map((p) => ({
+            ...p,
+            caretakerEmail: p.caretakerEmail || '',
+            caretakerPin: p.caretakerPin || '123456',
+            pillboxId: p.pillboxId || null
+          }));
         }
         if (Array.isArray(parsed.prescriptions)) {
           state.prescriptions = mergeCollectionByKey(INITIAL_PRESCRIPTIONS, parsed.prescriptions, 'rxId');
@@ -1595,6 +1516,13 @@
           }
           if (Array.isArray(cloud.caretakerLogs)) {
             state.caretakerLogs = cloud.caretakerLogs;
+          }
+          if (state.lastCreatedPatientId && !state.patients.some((p) => p.id === state.lastCreatedPatientId)) {
+            const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            const foundCachedPt = Array.isArray(cached.patients)
+              ? cached.patients.find((p) => p.id === state.lastCreatedPatientId)
+              : null;
+            if (foundCachedPt) state.patients.push(foundCachedPt);
           }
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1721,7 +1649,6 @@
           if (typeof item.takenToday !== 'number') item.takenToday = 0;
           if (typeof item.maxDailyDoses !== 'number') item.maxDailyDoses = inferMaxDailyDoses(item.timing);
           if (typeof item.missedCount !== 'number') item.missedCount = 0;
-          if (typeof item.overdoseAlert !== 'boolean') item.overdoseAlert = false;
           return item;
         });
       }
@@ -1801,8 +1728,10 @@
     function resetDoctorWorkspace() {
       const nameInput = document.getElementById('doctorPatientNameInput');
       const ageInput = document.getElementById('doctorPatientAgeInput');
+      const catSelect = document.getElementById('useCategoryFilterSelect');
       const mfgSelect = document.getElementById('manufacturerFilterSelect');
       const searchInput = document.getElementById('medicineSearchInput');
+      const compPanel = document.getElementById('saltComparisonPanel');
       const medDropdown = document.getElementById('medicineDropdown');
       const scheduleSelect = document.getElementById('dosageScheduleSelect');
       const mealSelect = document.getElementById('mealTimingSelect');
@@ -1813,8 +1742,10 @@
 
       if (nameInput) nameInput.value = '';
       if (ageInput) ageInput.value = '';
+      if (catSelect) catSelect.value = 'ALL';
       if (mfgSelect) mfgSelect.value = 'ALL';
       if (searchInput) searchInput.value = '';
+      if (compPanel) compPanel.classList.add('hidden');
       if (medDropdown) medDropdown.value = '';
       if (scheduleSelect) scheduleSelect.value = '1-0-1 (Morning & Night)';
       if (mealSelect) mealSelect.value = 'After Food';
@@ -2257,7 +2188,10 @@
 
     async function handleLoginSubmit(event) {
       event.preventDefault();
-      await hydrateStateFromCloud();
+      const isPatientRegistering = state.loginRole === 'patient' && state.patientAuthMode === 'register';
+      if (!isPatientRegistering) {
+        await hydrateStateFromCloud();
+      }
 
       const errBox = document.getElementById('loginErrorBox');
       errBox.classList.add('hidden');
@@ -2351,10 +2285,15 @@
               conditions: ''
             }
           };
+          state.patients = state.patients.filter((p) => p.id !== newPt.id);
           state.patients.push(newPt);
           state.activePatientId = newPt.id;
           state.patientSubTab = 'prescriptions';
-          saveStateToStorage();
+          state.lastCreatedPatientId = newPt.id;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (e) {}
+          syncStateToCloud();
           showToast(
             'Patient ID Created',
             linkedPillboxId
@@ -2475,6 +2414,9 @@
         if (editDocBtn) editDocBtn.classList.remove('hidden');
         renderDoctorView();
       } else if (viewName === 'patient') {
+        if (!state.activePatientId && state.lastCreatedPatientId) {
+          state.activePatientId = state.lastCreatedPatientId;
+        }
         const pt = getActivePatient();
         badge.textContent = 'Patient Portal';
         subtitle.textContent = pt ? `Logged in as ${pt.name} (${pt.id})` : 'Patient Portal';
@@ -2548,8 +2490,7 @@
         takenToday: 0,
         maxDailyDoses: inferMaxDailyDoses(fullTiming),
         missedCount: 0,
-        overdoseAlert: false
-      };
+        };
     }
 
     function handleAddMedicineRow() {
@@ -2597,24 +2538,68 @@
         .join('');
     }
 
+    function parsePackSizeFromLabel(labelStr) {
+      const m = String(labelStr || '').match(/(\d+)\s*(?:tablet|capsule|cap|tab|sachet|pill|ml|gm)/i);
+      if (m) {
+        const val = parseInt(m[1], 10);
+        if (val > 0 && val <= 200) return val;
+      }
+      return 10;
+    }
+
+    function mapSupabaseMedicineRow(m) {
+      const c1 = (m.short_composition1 || '').trim();
+      const c2 = (m.short_composition2 || '').trim();
+      const combinedSalt = c2 ? `${c1} + ${c2}` : c1;
+      const packLabel = (m.pack_size_label || '').trim();
+      return {
+        id: m.id,
+        brandName: m.name,
+        manufacturer: m.manufacturer_name || 'Standard',
+        comp1: c1,
+        comp2: c2,
+        salt: combinedSalt || 'General Formulation',
+        category: (m.use0 || 'General').trim(),
+        packLabel,
+        brandPackSize: parsePackSizeFromLabel(packLabel),
+        brandMrp: Number(m['price(₹)']) || 100,
+        defaultMeal: 'After Food'
+      };
+    }
+
     async function populateDynamicFilterOptions() {
+      const catSelect = document.getElementById('useCategoryFilterSelect');
       const mfgSelect = document.getElementById('manufacturerFilterSelect');
-      if (!mfgSelect) return;
+      if (!mfgSelect || !catSelect) return;
+
+      const currentCat = catSelect.value || 'ALL';
       const currentMfg = mfgSelect.value || 'ALL';
+      let categories = [];
       let manufacturers = [];
 
       if (supabaseClient) {
         try {
-          const { data, error } = await supabaseClient.from('medicines').select('manufacturer_name').limit(1000);
+          const { data, error } = await supabaseClient
+            .from('medicines')
+            .select('use0, manufacturer_name')
+            .limit(2000);
           if (!error && data && data.length > 0) {
-            manufacturers = Array.from(new Set(data.map((m) => m.manufacturer_name).filter(Boolean))).sort();
+            categories = Array.from(new Set(data.map((m) => (m.use0 || '').trim()).filter(Boolean))).sort();
+            manufacturers = Array.from(new Set(data.map((m) => (m.manufacturer_name || '').trim()).filter(Boolean))).sort();
           }
         } catch (e) {}
       }
 
+      if (categories.length === 0) {
+        categories = Array.from(new Set(FALLBACK_MEDICINES.map((m) => m.category))).sort();
+      }
       if (manufacturers.length === 0) {
         manufacturers = Array.from(new Set(FALLBACK_MEDICINES.map((m) => m.manufacturer))).sort();
       }
+
+      catSelect.innerHTML =
+        `<option value="ALL">All Categories (${categories.length})</option>` +
+        categories.map((cat) => `<option value="${cat}" ${cat === currentCat ? 'selected' : ''}>${cat}</option>`).join('');
 
       mfgSelect.innerHTML =
         `<option value="ALL">All Brands / Manufacturers (${manufacturers.length})</option>` +
@@ -2622,56 +2607,67 @@
     }
 
     function resetMedicineFilters() {
-      document.getElementById('manufacturerFilterSelect').value = 'ALL';
-      document.getElementById('medicineSearchInput').value = '';
+      const catSelect = document.getElementById('useCategoryFilterSelect');
+      const mfgSelect = document.getElementById('manufacturerFilterSelect');
+      const searchInput = document.getElementById('medicineSearchInput');
+      const compPanel = document.getElementById('saltComparisonPanel');
+      if (catSelect) catSelect.value = 'ALL';
+      if (mfgSelect) mfgSelect.value = 'ALL';
+      if (searchInput) searchInput.value = '';
+      if (compPanel) compPanel.classList.add('hidden');
       state.selectedMedId = '';
       handleMedicineFilterChange();
     }
 
     async function handleMedicineFilterChange() {
+      const catSelect = document.getElementById('useCategoryFilterSelect');
       const mfgSelect = document.getElementById('manufacturerFilterSelect');
       const searchInput = document.getElementById('medicineSearchInput');
       const dropdown = document.getElementById('medicineDropdown');
       if (!dropdown) return;
 
+      const category = catSelect && catSelect.value ? catSelect.value : 'ALL';
       const manufacturer = mfgSelect && mfgSelect.value ? mfgSelect.value : 'ALL';
       const query = searchInput ? searchInput.value.trim() : '';
 
       let mapped = [];
       if (supabaseClient) {
         try {
-          let q = supabaseClient.from('medicines').select('*').limit(30);
+          let q = supabaseClient.from('medicines').select('*').limit(50);
+          if (category !== 'ALL') q = q.eq('use0', category);
           if (manufacturer !== 'ALL') q = q.eq('manufacturer_name', manufacturer);
-          if (query) q = q.or(`name.ilike.%${query}%,manufacturer_name.ilike.%${query}%,use0.ilike.%${query}%`);
+          if (query) {
+            q = q.or(
+              `name.ilike.%${query}%,manufacturer_name.ilike.%${query}%,short_composition1.ilike.%${query}%,short_composition2.ilike.%${query}%,use0.ilike.%${query}%`
+            );
+          }
           const { data, error } = await q;
-          if (!error && data) {
-            mapped = data.map((m) => ({
-              id: m.id,
-              brandName: m.name,
-              manufacturer: m.manufacturer_name,
-              salt: m.short_composition1,
-              category: m.use0 || 'General',
-              brandPackSize: 10,
-              brandMrp: m['price(₹)'] || 100,
-              defaultMeal: 'After Food'
-            }));
+          if (!error && data && data.length > 0) {
+            mapped = data.map(mapSupabaseMedicineRow);
           }
         } catch (e) {}
       }
 
-      if (mapped.length === 0 && !query && manufacturer === 'ALL') {
+      if (mapped.length === 0 && !query && manufacturer === 'ALL' && category === 'ALL') {
         mapped = [...FALLBACK_MEDICINES];
       } else if (mapped.length === 0) {
         mapped = FALLBACK_MEDICINES.filter((m) => {
+          const matchCat = category === 'ALL' || m.category === category;
           const matchMfg = manufacturer === 'ALL' || m.manufacturer === manufacturer;
-          const matchQ = !query || m.brandName.toLowerCase().includes(query.toLowerCase()) || m.salt.toLowerCase().includes(query.toLowerCase());
-          return matchMfg && matchQ;
+          const matchQ =
+            !query ||
+            m.brandName.toLowerCase().includes(query.toLowerCase()) ||
+            m.salt.toLowerCase().includes(query.toLowerCase()) ||
+            m.category.toLowerCase().includes(query.toLowerCase());
+          return matchCat && matchMfg && matchQ;
         });
       }
 
       if (mapped.length === 0) {
         dropdown.innerHTML = `<option value="">No matching medicine found — click Reset Filters</option>`;
         state.selectedMedId = '';
+        const compPanel = document.getElementById('saltComparisonPanel');
+        if (compPanel) compPanel.classList.add('hidden');
         return;
       }
 
@@ -2680,22 +2676,156 @@
       if (!currentStillVisible) state.selectedMedId = '';
 
       dropdown.innerHTML =
-        `<option value="">-- Select a medicine --</option>` +
+        `<option value="">-- Select a medicine (${state.medicines.length} shown) --</option>` +
         state.medicines
-          .map((m) => `<option value="${m.id}" ${String(m.id) === String(state.selectedMedId) ? 'selected' : ''}>${m.brandName} (${m.manufacturer})</option>`)
+          .map(
+            (m) =>
+              `<option value="${m.id}" ${String(m.id) === String(state.selectedMedId) ? 'selected' : ''}>${m.brandName} — ₹${m.brandMrp.toFixed(2)} (${m.manufacturer})</option>`
+          )
           .join('');
 
       dropdown.value = state.selectedMedId || '';
-      if (state.selectedMedId) handleMedicineSelection(state.selectedMedId);
+      if (state.selectedMedId) {
+        handleMedicineSelection(state.selectedMedId);
+      } else {
+        const compPanel = document.getElementById('saltComparisonPanel');
+        if (compPanel) compPanel.classList.add('hidden');
+      }
     }
 
-    function handleMedicineSelection(medId) {
+    async function handleMedicineSelection(medId) {
       state.selectedMedId = medId || '';
-      if (!medId) return;
+      const compPanel = document.getElementById('saltComparisonPanel');
+      if (!medId) {
+        if (compPanel) compPanel.classList.add('hidden');
+        return;
+      }
       const med = state.medicines.find((m) => String(m.id) === String(medId));
-      if (med && med.defaultMeal) {
+      if (!med) return;
+
+      if (med.defaultMeal) {
         document.getElementById('mealTimingSelect').value = med.defaultMeal;
       }
+      await renderGenericSaltComparisons(med);
+    }
+
+    async function renderGenericSaltComparisons(selectedMed) {
+      const panel = document.getElementById('saltComparisonPanel');
+      const subtitle = document.getElementById('saltComparisonSubtitle');
+      const countBadge = document.getElementById('saltComparisonCountBadge');
+      const listEl = document.getElementById('saltComparisonList');
+      if (!panel || !listEl) return;
+
+      subtitle.textContent = `Salt: ${selectedMed.salt} · Category: ${selectedMed.category}`;
+      panel.classList.remove('hidden');
+      listEl.innerHTML = `<div class="p-3 text-xs text-slate-500">Comparing generic &amp; brand alternatives...</div>`;
+
+      let alternatives = [];
+      if (supabaseClient && selectedMed.comp1) {
+        try {
+          let q = supabaseClient
+            .from('medicines')
+            .select('*')
+            .eq('short_composition1', selectedMed.comp1)
+            .order('price(₹)', { ascending: true })
+            .limit(25);
+          if (selectedMed.comp2) {
+            q = q.eq('short_composition2', selectedMed.comp2);
+          } else {
+            q = q.is('short_composition2', null);
+          }
+          const { data, error } = await q;
+          if (!error && data && data.length > 0) {
+            alternatives = data.map(mapSupabaseMedicineRow);
+          }
+        } catch (e) {}
+      }
+
+      if (alternatives.length === 0) {
+        alternatives = FALLBACK_MEDICINES.filter(
+          (m) =>
+            m.salt.toLowerCase() === selectedMed.salt.toLowerCase() ||
+            (selectedMed.comp1 && m.comp1.toLowerCase() === selectedMed.comp1.toLowerCase() && (m.comp2 || '').toLowerCase() === (selectedMed.comp2 || '').toLowerCase())
+        ).sort((a, b) => a.brandMrp - b.brandMrp);
+      }
+
+      // Ensure selected medicine is included in list
+      if (!alternatives.some((a) => String(a.id) === String(selectedMed.id))) {
+        alternatives.push(selectedMed);
+        alternatives.sort((a, b) => a.brandMrp - b.brandMrp);
+      }
+
+      countBadge.textContent = `${alternatives.length} brand${alternatives.length === 1 ? '' : 's'} compared`;
+
+      const selectedUnit = getPerTabPrice(selectedMed);
+
+      listEl.innerHTML = alternatives
+        .map((alt, idx) => {
+          const isCurrent = String(alt.id) === String(selectedMed.id);
+          const altUnit = getPerTabPrice(alt);
+          const diff = +(selectedMed.brandMrp - alt.brandMrp).toFixed(2);
+          const isCheapest = idx === 0 && alternatives.length > 1;
+
+          let priceBadge = '';
+          if (isCurrent) {
+            priceBadge = `<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[10px] font-bold">Selected</span>`;
+          } else if (diff > 0.5) {
+            priceBadge = `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Save ₹${diff.toFixed(2)}</span>`;
+          } else if (diff < -0.5) {
+            priceBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">+₹${Math.abs(diff).toFixed(2)}</span>`;
+          }
+
+          return `
+            <div class="p-3 flex flex-wrap items-center justify-between gap-2 text-xs ${isCurrent ? 'bg-teal-50/60' : 'hover:bg-slate-50'}">
+              <div class="space-y-0.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-bold text-slate-900">${alt.brandName}</span>
+                  ${isCheapest ? '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">LOWEST MRP</span>' : ''}
+                  ${priceBadge}
+                </div>
+                <p class="text-[11px] text-slate-500">${alt.manufacturer} · ${alt.packLabel || alt.brandPackSize + ' units'} (₹${altUnit.toFixed(2)}/unit)</p>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="font-extrabold text-sm text-slate-900">₹${alt.brandMrp.toFixed(2)}</span>
+                ${
+                  isCurrent
+                    ? ''
+                    : `<button type="button" onclick="selectComparedAlternative('${alt.id}')" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition">Switch</button>`
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async function selectComparedAlternative(altId) {
+      let found = state.medicines.find((m) => String(m.id) === String(altId));
+      if (!found && supabaseClient) {
+        try {
+          const { data } = await supabaseClient.from('medicines').select('*').eq('id', altId).single();
+          if (data) {
+            found = mapSupabaseMedicineRow(data);
+            state.medicines.unshift(found);
+          }
+        } catch (e) {}
+      }
+      if (!found) {
+        found = FALLBACK_MEDICINES.find((m) => String(m.id) === String(altId));
+        if (found) state.medicines.unshift(found);
+      }
+      if (!found) return;
+
+      const dropdown = document.getElementById('medicineDropdown');
+      if (dropdown && !Array.from(dropdown.options).some((o) => String(o.value) === String(found.id))) {
+        const opt = document.createElement('option');
+        opt.value = found.id;
+        opt.textContent = `${found.brandName} — ₹${found.brandMrp.toFixed(2)} (${found.manufacturer})`;
+        dropdown.appendChild(opt);
+      }
+      if (dropdown) dropdown.value = found.id;
+      await handleMedicineSelection(found.id);
+      showToast('Switched Medicine', `Selected ${found.brandName} (₹${found.brandMrp.toFixed(2)}).`);
     }
 
     function renderDoctorView() {
@@ -3162,12 +3292,20 @@
       document.getElementById('patientHeaderBadge').textContent = `Patient ID: ${pt.id}`;
       document.getElementById('patientBloodGroupBadge').textContent = `Blood: ${vp.bloodGroup || 'Not Set'}`;
       document.getElementById('patientHeaderMeta').textContent = `Registered Email: ${pt.email || 'N/A'} · Caretaker Email: ${pt.caretakerEmail || 'Not Set'}${pt.pillboxId ? ' · Pillbox: ' + pt.pillboxId : ''}`;
+      const careAttachInput = document.getElementById('patientCaretakerAttachInput');
+      if (careAttachInput && document.activeElement !== careAttachInput) {
+        careAttachInput.value = pt.caretakerEmail || '';
+      }
       renderPatientVitalsSection();
       refreshLinkedPillboxUI();
 
       const filterVal = document.getElementById('patientRecordStatusFilter').value || 'ALL';
       const allPtRx = state.prescriptions.filter(
-        (r) => r.patientId === pt.id || (r.patientName || '').trim().toLowerCase() === pt.name.trim().toLowerCase()
+        (r) =>
+          Boolean(r && (r.doctor || '').trim()) &&
+          Array.isArray(r.items) &&
+          r.items.length > 0 &&
+          (r.patientId === pt.id || (r.patientName || '').trim().toLowerCase() === pt.name.trim().toLowerCase())
       );
       const filteredRx = allPtRx.filter((r) => filterVal === 'ALL' || r.status === filterVal);
 
@@ -3433,7 +3571,69 @@
       renderCaretakerView();
     }
 
+    function getCaretakerLinkedPatients() {
+      const careEmail = (state.activeCaretakerEmail || '').trim().toLowerCase();
+      const ids = new Set(state.caretakerPatientIds || []);
+      state.patients.forEach((p) => {
+        if (careEmail && (p.caretakerEmail || '').trim().toLowerCase() === careEmail) {
+          ids.add(p.id);
+        }
+      });
+      state.caretakerPatientIds = Array.from(ids);
+      return state.patients.filter((p) => state.caretakerPatientIds.includes(p.id));
+    }
+
+    function handleAttachPatientToCaretaker(event) {
+      event.preventDefault();
+      const inputEl = document.getElementById('attachPatientQueryInput');
+      const query = (inputEl ? inputEl.value : '').trim();
+      if (!query) {
+        showToast('Enter Patient Info', 'Type a Patient ID, Name, or Email to attach.', 'amber');
+        return;
+      }
+      const matched = findPatientByName(query);
+      if (!matched) {
+        showToast('Patient Not Found', `No patient matched "${query}".`, 'rose');
+        return;
+      }
+      const careEmail = (state.activeCaretakerEmail || '').trim().toLowerCase();
+      if (careEmail) {
+        matched.caretakerEmail = careEmail;
+      }
+      if (!state.caretakerPatientIds.includes(matched.id)) {
+        state.caretakerPatientIds.push(matched.id);
+      }
+      state.activePatientId = matched.id;
+      if (inputEl) inputEl.value = '';
+      saveStateToStorage();
+      renderCaretakerView();
+      showToast('Patient Attached', `${matched.name} (${matched.id}) is now linked to your Caretaker & Patient portals.`);
+    }
+
+    function handleAttachCaretakerFromPatient(event) {
+      event.preventDefault();
+      const pt = getActivePatient();
+      if (!pt) return;
+      const inputEl = document.getElementById('patientCaretakerAttachInput');
+      const newEmail = (inputEl ? inputEl.value : '').trim().toLowerCase();
+      if (!newEmail || !newEmail.includes('@')) {
+        showToast('Invalid Email', 'Please enter a valid caretaker email address.', 'amber');
+        return;
+      }
+      pt.caretakerEmail = newEmail;
+      if (!state.caretakerPatientIds.includes(pt.id) && (state.activeCaretakerEmail || '').trim().toLowerCase() === newEmail) {
+        state.caretakerPatientIds.push(pt.id);
+      }
+      saveStateToStorage();
+      renderPatientView();
+      showToast('Caretaker Linked', `${newEmail} is now attached to ${pt.name} (${pt.id}).`);
+    }
+
     function renderCaretakerView() {
+      const linkedList = getCaretakerLinkedPatients();
+      if (!state.activePatientId && linkedList.length > 0) {
+        state.activePatientId = linkedList[0].id;
+      }
       const pt = getActivePatient();
       if (!pt) return;
 
@@ -3441,9 +3641,19 @@
       document.getElementById('caretakerContactBadge').textContent = `Caretaker Email: ${pt.caretakerEmail || state.activeCaretakerEmail || 'N/A'}`;
       refreshLinkedPillboxUI();
 
+      const chipsEl = document.getElementById('caretakerLinkedPatientsChips');
+      if (chipsEl) {
+        chipsEl.innerHTML = linkedList
+          .map((p) => {
+            const active = p.id === pt.id;
+            return `<button type="button" onclick="handleCaretakerPatientSwitch('${p.id}')" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition ${active ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}">${p.name} (${p.id})</button>`;
+          })
+          .join('');
+      }
+
       const switchWrap = document.getElementById('caretakerPatientSwitchWrap');
       const switchSelect = document.getElementById('caretakerPatientSelect');
-      if (state.caretakerPatientIds.length > 1) {
+      if (linkedList.length > 1) {
         switchWrap.classList.remove('hidden');
         switchSelect.innerHTML = state.caretakerPatientIds
           .map((pid) => {
@@ -3461,7 +3671,6 @@
 
       let totalPills = 0;
       let totalMissed = 0;
-      let totalOverdose = 0;
       const rows = [];
 
       ptRxList.forEach((rx) => {
@@ -3475,11 +3684,9 @@
           const rem = typeof item.remainingPills === 'number' ? item.remainingPills : totalQty;
           totalPills += rem;
           totalMissed += item.missedCount || 0;
-          if (item.overdoseAlert) totalOverdose += 1;
 
           let statusBadge = '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold">On Track</span>';
-          if (item.overdoseAlert) statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold">OVERDOSE ALERT</span>`;
-          else if ((item.missedCount || 0) > 0) statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">MISSED (${item.missedCount})</span>`;
+          if ((item.missedCount || 0) > 0) statusBadge = `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">MISSED (${item.missedCount})</span>`;
 
           rows.push(`
             <tr>
@@ -3495,8 +3702,6 @@
       document.getElementById('caretakerTotalPillsText').textContent = `${totalPills} Pills`;
       document.getElementById('caretakerMissedCountText').textContent = `${totalMissed} Missed`;
       document.getElementById('caretakerMissedDetailText').textContent = totalMissed > 0 ? 'Missed dose recorded' : 'No missed doses recorded';
-      document.getElementById('caretakerOverdoseCountText').textContent = `${totalOverdose} Alert${totalOverdose === 1 ? '' : 's'}`;
-      document.getElementById('caretakerOverdoseDetailText').textContent = totalOverdose > 0 ? 'Overdose alert triggered' : 'Within safe daily dosage';
 
       document.getElementById('caretakerMonitorTableBody').innerHTML =
         rows.length > 0 ? rows.join('') : `<tr><td colspan="4" class="py-6 px-4 text-center text-slate-400 text-xs">No active prescriptions found for ${pt.name}.</td></tr>`;
@@ -3508,7 +3713,6 @@
               .map((log) => {
                 let pillClass = 'bg-teal-100 text-teal-800';
                 if (log.type.includes('Missed')) pillClass = 'bg-amber-100 text-amber-800';
-                if (log.type.includes('Overdose')) pillClass = 'bg-rose-100 text-rose-800';
                 return `
                   <div class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
                     <div><span class="font-bold text-slate-900">${log.medicine}</span><span class="text-slate-600"> — ${log.detail}</span></div>
@@ -3651,8 +3855,7 @@
                 takenToday: 0,
                 maxDailyDoses: inferMaxDailyDoses(timingStr),
                 missedCount: 0,
-                overdoseAlert: false
-              });
+                        });
             }
           }
         });
@@ -3749,8 +3952,7 @@
           takenToday: it.takenToday || 0,
           maxDailyDoses: it.maxDailyDoses || 1,
           missedCount: it.missedCount || 0,
-          overdoseAlert: Boolean(it.overdoseAlert)
-        };
+          };
       });
 
       document.getElementById('pharmacistDiscountPctInput').value = rx.lastBillSummary ? rx.lastBillSummary.discountPct || 0 : 0;
@@ -3838,8 +4040,7 @@
           takenToday: it.takenToday,
           maxDailyDoses: it.maxDailyDoses,
           missedCount: it.missedCount,
-          overdoseAlert: it.overdoseAlert
-        }));
+          }));
       } else {
         rx.hasDispensedVersion = false;
         delete rx.dispensedItems;
@@ -4096,9 +4297,27 @@
       if (wrap) wrap.classList.toggle('hidden', !show);
     }
 
+    async function ensureDefaultPillboxSlotsInSupabase(deviceId) {
+      if (!supabaseClient || !deviceId) return;
+      try {
+        const { data: existing } = await supabaseClient
+          .from('pillbox_slots')
+          .select('box_number')
+          .eq('device_id', deviceId);
+        if (!existing || existing.length === 0) {
+          await supabaseClient.from('pillbox_slots').insert([
+            { device_id: deviceId, box_number: 1, medicine_name: 'Box 1 (Morning)', dose_time: '08:00', stock_count: 10 },
+            { device_id: deviceId, box_number: 2, medicine_name: 'Box 2 (Afternoon)', dose_time: '14:00', stock_count: 10 },
+            { device_id: deviceId, box_number: 3, medicine_name: 'Box 3 (Night)', dose_time: '20:00', stock_count: 10 }
+          ]);
+        }
+      } catch (e) {}
+    }
+
     async function fetchPillboxLiveData(deviceId) {
       if (!supabaseClient || !deviceId) return { slots: [], events: [] };
       try {
+        await ensureDefaultPillboxSlotsInSupabase(deviceId);
         const [slotsRes, eventsRes] = await Promise.all([
           supabaseClient
             .from('pillbox_slots')
@@ -4229,3 +4448,4 @@
   </script>
 </body>
 </html>
+Analysing
