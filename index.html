@@ -4501,6 +4501,12 @@
       ) || null;
     }
 
+    function getConfirmedHardwareCommand(patient, boxNumber) {
+      return getPillboxPendingCommands(patient).find((command) =>
+        Number(command.box_number) === Number(boxNumber) && command.status === 'confirmed'
+      ) || null;
+    }
+
     async function fetchPillboxLiveData(patient) {
       const localSlots = getPillboxSlotsForPatient(patient);
       if (!supabaseClient) {
@@ -4596,9 +4602,14 @@
           const doseTime = escapePillboxHtml(slot.dose_time || '08:00');
           const isLow = quantity <= 3;
           const pendingCommand = patient ? getPendingHardwareCommand(patient, slot.box_number) : null;
+          const confirmedCommand = patient ? getConfirmedHardwareCommand(patient, slot.box_number) : null;
           const pendingBadge = pendingCommand
             ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">PENDING HARDWARE CONFIRMATION</span>'
             : '';
+          const confirmedBadge = confirmedCommand
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">HARDWARE CONFIRMED</span>'
+            : '';
+          const commandBadge = `${pendingBadge}${confirmedBadge}`;
           const badge = isLow
             ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">${quantity === 0 ? 'EMPTY' : 'LOW STOCK'}</span>`
             : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">OK</span>`;
@@ -4607,7 +4618,7 @@
               <div class="rounded-xl border ${isLow ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-slate-50'} p-3.5 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-bold text-slate-900">Compartment ${slot.box_number}</span>
-                  <span class="flex flex-wrap items-center justify-end gap-1">${pendingBadge}${badge}</span>
+                  <span class="flex flex-wrap items-center justify-end gap-1">${commandBadge}${badge}</span>
                 </div>
                 <label class="block text-[11px] font-semibold text-slate-600">Medicine
                   <input id="pillboxMedicine_${slot.box_number}" type="text" maxlength="80" value="${medicineName}" placeholder="Medicine name" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900" />
@@ -4634,7 +4645,7 @@
             <div class="rounded-xl border ${isLow ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-slate-50'} p-3.5 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-900">Compartment ${slot.box_number}</span>
-                <span class="flex flex-wrap items-center justify-end gap-1">${pendingBadge}${badge}</span>
+                <span class="flex flex-wrap items-center justify-end gap-1">${commandBadge}${badge}</span>
               </div>
               <p class="text-xs text-slate-600 font-medium">${medicineName || 'Medicine not set'}</p>
               <div class="flex items-center justify-between pt-1 text-xs">
