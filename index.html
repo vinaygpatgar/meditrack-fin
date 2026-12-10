@@ -1168,8 +1168,11 @@
               <span id="caretakerPillboxStatusBadge" class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-800 text-[11px] font-bold">Inactive</span>
               <button type="button" onclick="copyLinkedPillboxId()" class="px-3 py-1 rounded-lg bg-white text-slate-900 text-xs font-semibold hover:bg-slate-100">Copy ID</button>
               <button type="button" onclick="refreshLinkedPillboxUI()" class="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-semibold text-white transition">Refresh</button>
-              <button type="button" onclick="addPillboxSlot()" class="px-3 py-1 rounded-lg bg-white text-slate-900 text-xs font-semibold hover:bg-slate-100">+ Add compartment</button>
+              <button id="caretakerPillboxAddButton" type="button" onclick="addPillboxSlot()" class="px-3 py-1 rounded-lg bg-white text-slate-900 text-xs font-semibold hover:bg-slate-100">+ Add compartment</button>
             </div>
+          </div>
+          <div id="caretakerPillboxEditNotice" class="hidden px-4 py-2.5 border-b border-amber-200 bg-amber-50 text-xs text-amber-900">
+            Device is Inactive. Time and quantity editing is disabled until the ESP32 sends a recent heartbeat.
           </div>
           <div id="caretakerPillboxSlotsGrid" class="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
           <div class="px-4 pb-4">
@@ -1472,7 +1475,8 @@
             caretakerEmail: p.caretakerEmail || '',
             caretakerPin: p.caretakerPin || '123456',
             pillboxId: p.pillboxId || null,
-            pillboxSlots: Array.isArray(p.pillboxSlots) ? p.pillboxSlots : []
+            pillboxSlots: Array.isArray(p.pillboxSlots) ? p.pillboxSlots : [],
+            pillboxPendingCommands: Array.isArray(p.pillboxPendingCommands) ? p.pillboxPendingCommands : []
           }));
         }
         if (Array.isArray(parsed.prescriptions)) {
@@ -2345,6 +2349,7 @@
             pin: regPin,
             pillboxId: linkedPillboxId,
             pillboxSlots: [],
+            pillboxPendingCommands: [],
             vitalsProfile: {
               isConfigured: false,
               bloodGroup: '',
@@ -4478,6 +4483,24 @@
       return Array.isArray(patient.pillboxSlots) ? patient.pillboxSlots : [];
     }
 
+    function getPillboxPendingCommands(patient) {
+      return Array.isArray(patient.pillboxPendingCommands) ? patient.pillboxPendingCommands : [];
+    }
+
+    function isPillboxActiveForPatient(patient) {
+      if (!patient || !patient.pillboxId) return false;
+      const live = pillboxLiveCache[patient.id];
+      if (!live) return false;
+      const heartbeat = getPillboxHeartbeat(live.events || [], live.slots || []);
+      return heartbeat > 0 && Date.now() >= heartbeat && Date.now() - heartbeat <= 90000;
+    }
+
+    function getPendingHardwareCommand(patient, boxNumber) {
+      return getPillboxPendingCommands(patient).find((command) =>
+        Number(command.box_number) === Number(boxNumber) && command.status === 'pending'
+      ) || null;
+    }
+
     async function fetchPillboxLiveData(patient) {
       const localSlots = getPillboxSlotsForPatient(patient);
       if (!supabaseClient) {
@@ -4535,7 +4558,34 @@
       return candidates.length ? Math.max(...candidates) : 0;
     }
 
-    function renderPillboxSlotsHtml(slots, editable) {
+    function resolvePillboxHardwareConfirmations(patient, events) {
+      const pendingCommands = getPillboxPendingCommands(patient);
+      if (pendingCommands.length === 0) return false;
+      let changed = false;
+      pendingCommands.forEach((command) => {
+        if (command.status !== 'pending') return;
+        const ack = (events || []).find((event) => {
+          const type = String(event.event_type || '').toUpperCase();
+          const confirmedType =
+            type === 'CONFIG_ACK' ||
+            type === 'CONFIG_CONFIRMED' ||
+            type === 'SETTINGS_ACK' ||
+            type === 'SETTINGS_CONFIRMED' ||
+            type === 'SLOT_CONFIRMED';
+          return confirmedType && Number(event.box_number) === Number(command.box_number);
+        });
+        if (!ack) return;
+        command.status = 'confirmed';
+        command.confirmed_at = ack.created_at || new Date().toISOString();
+        const slot = getPillboxSlotsForPatient(patient).find((item) => Number(item.box_number) === Number(command.box_number));
+        if (slot) delete slot.pendingHardwareConfirmation;
+        changed = true;
+      });
+      if (changed) saveStateToStorage();
+      return changed;
+    }
+
+    function renderPillboxSlotsHtml(slots, editable, patient) {
       if (!slots || slots.length === 0) {
         return `<div class="col-span-3 text-xs text-slate-500 p-2">${editable ? 'No compartments configured. Add a compartment to set its medicine, time and starting quantity.' : 'No compartment settings are configured yet.'}</div>`;
       }
@@ -4545,6 +4595,10 @@
           const medicineName = escapePillboxHtml(slot.medicine_name || '');
           const doseTime = escapePillboxHtml(slot.dose_time || '08:00');
           const isLow = quantity <= 3;
+          const pendingCommand = patient ? getPendingHardwareCommand(patient, slot.box_number) : null;
+          const pendingBadge = pendingCommand
+            ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">PENDING HARDWARE CONFIRMATION</span>'
+            : '';
           const badge = isLow
             ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">${quantity === 0 ? 'EMPTY' : 'LOW STOCK'}</span>`
             : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">OK</span>`;
@@ -4553,7 +4607,7 @@
               <div class="rounded-xl border ${isLow ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-slate-50'} p-3.5 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-bold text-slate-900">Compartment ${slot.box_number}</span>
-                  ${badge}
+                  <span class="flex flex-wrap items-center justify-end gap-1">${pendingBadge}${badge}</span>
                 </div>
                 <label class="block text-[11px] font-semibold text-slate-600">Medicine
                   <input id="pillboxMedicine_${slot.box_number}" type="text" maxlength="80" value="${medicineName}" placeholder="Medicine name" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900" />
@@ -4580,7 +4634,7 @@
             <div class="rounded-xl border ${isLow ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-slate-50'} p-3.5 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-900">Compartment ${slot.box_number}</span>
-                ${badge}
+                <span class="flex flex-wrap items-center justify-end gap-1">${pendingBadge}${badge}</span>
               </div>
               <p class="text-xs text-slate-600 font-medium">${medicineName || 'Medicine not set'}</p>
               <div class="flex items-center justify-between pt-1 text-xs">
@@ -4593,17 +4647,24 @@
         .join('');
     }
 
-    function updatePillboxSlotGrid(grid, slots, editable, errors) {
+    function updatePillboxSlotGrid(grid, slots, editable, errors, patient) {
       const signature = JSON.stringify((slots || []).map((slot) => [
         slot.box_number,
         slot.medicine_name,
         slot.dose_time,
         slot.stock_count
-      ])) + JSON.stringify(errors || []);
+      ])) + '|' + String(editable) + '|' + JSON.stringify(errors || []) +
+        '|' + JSON.stringify(getPillboxPendingCommands(patient || {}).map((command) => ({
+          box_number: command.box_number,
+          status: command.status,
+          medicine_name: command.medicine_name,
+          dose_time: command.dose_time,
+          stock_count: command.stock_count
+        })));
       if (grid.dataset.slotsSignature === signature) return;
       if (editable && grid.contains(document.activeElement)) return;
       grid.innerHTML =
-        renderPillboxSlotsHtml(slots, editable) +
+        renderPillboxSlotsHtml(slots, editable, patient) +
         ((errors || []).length ? `<p class="col-span-3 text-xs text-amber-800">${escapePillboxHtml(errors.join(' '))}</p>` : '');
       grid.dataset.slotsSignature = signature;
     }
@@ -4618,6 +4679,10 @@
     function addPillboxSlot() {
       const patient = getActivePatient();
       if (!patient || !patient.pillboxId) return;
+      if (!isPillboxActiveForPatient(patient)) {
+        showToast('Pillibox Inactive', 'Time and quantity changes are disabled until the ESP32 is connected.', 'amber');
+        return;
+      }
       const currentSlots = (pillboxLiveCache[patient.id] && pillboxLiveCache[patient.id].slots) || getPillboxSlotsForPatient(patient);
       const usedBoxes = new Set(currentSlots.map((slot) => Number(slot.box_number)));
       const nextBox = [1, 2, 3].find((box) => !usedBoxes.has(box));
@@ -4627,8 +4692,30 @@
       }
       const wasHidden = (patient.pillboxHiddenBoxes || []).some((box) => Number(box) === nextBox);
       patient.pillboxSlots = getPillboxSlotsForPatient(patient).filter((slot) => Number(slot.box_number) !== nextBox);
-      patient.pillboxSlots.push({ box_number: nextBox, medicine_name: '', dose_time: '08:00', stock_count: 0, fromSupabase: wasHidden, localOverride: wasHidden });
+      patient.pillboxSlots.push({ box_number: nextBox, medicine_name: '', dose_time: '08:00', stock_count: 0, fromSupabase: wasHidden, localOverride: wasHidden, pendingHardwareConfirmation: true });
       patient.pillboxHiddenBoxes = (patient.pillboxHiddenBoxes || []).filter((box) => Number(box) !== nextBox);
+      patient.pillboxPendingCommands = getPillboxPendingCommands(patient);
+      patient.pillboxPendingCommands.push({
+        command_id: `CFG-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        box_number: nextBox,
+        action: 'add',
+        status: 'pending',
+        created_at: new Date().toISOString()
+      });
+      if (supabaseClient) {
+        const command = patient.pillboxPendingCommands[patient.pillboxPendingCommands.length - 1];
+        supabaseClient
+          .from('pillbox_commands')
+          .insert([{
+            device_id: patient.pillboxId,
+            command_id: command.command_id,
+            box_number: nextBox,
+            action: 'add',
+            status: 'pending',
+            created_at: command.created_at
+          }])
+          .then(() => {});
+      }
       saveStateToStorage();
       refreshLinkedPillboxUI();
     }
@@ -4636,6 +4723,11 @@
     async function savePillboxSlot(boxNumber) {
       const patient = getActivePatient();
       if (!patient || !patient.pillboxId) return;
+      if (!isPillboxActiveForPatient(patient)) {
+        showToast('Pillibox Inactive', 'Cannot send changes while disconnected. The controls are read-only until the ESP32 is Active.', 'rose');
+        await refreshLinkedPillboxUI();
+        return;
+      }
       const medicine = (document.getElementById(`pillboxMedicine_${boxNumber}`).value || '').trim();
       const doseTime = document.getElementById(`pillboxTime_${boxNumber}`).value;
       const quantityInput = document.getElementById(`pillboxQty_${boxNumber}`);
@@ -4652,26 +4744,42 @@
       }
       Object.assign(slot, { medicine_name: medicine, dose_time: doseTime, stock_count: quantity });
       let remoteError = '';
-      const liveSlot = ((pillboxLiveCache[patient.id] || {}).slots || []).find((item) => Number(item.box_number) === Number(boxNumber));
-      if (liveSlot && liveSlot.fromSupabase && supabaseClient) {
+      slot.pendingHardwareConfirmation = true;
+      patient.pillboxPendingCommands = getPillboxPendingCommands(patient).filter((command) =>
+        !(Number(command.box_number) === Number(boxNumber) && command.status === 'pending')
+      );
+      patient.pillboxPendingCommands.push({
+        command_id: `CFG-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        box_number: Number(boxNumber),
+        medicine_name: medicine,
+        dose_time: doseTime,
+        stock_count: quantity,
+        status: 'pending',
+        created_at: new Date().toISOString()
+      });
+      if (supabaseClient) {
+        const command = patient.pillboxPendingCommands[patient.pillboxPendingCommands.length - 1];
         const { error } = await supabaseClient
-          .from('pillbox_slots')
-          .update({ medicine_name: medicine, dose_time: doseTime, stock_count: quantity })
-          .eq('device_id', patient.pillboxId)
-          .eq('box_number', Number(boxNumber));
-        if (error) {
-          remoteError = error.message;
-          slot.localOverride = true;
-        } else {
-          delete slot.localOverride;
-          patient.pillboxHiddenBoxes = (patient.pillboxHiddenBoxes || []).filter((box) => Number(box) !== Number(boxNumber));
-        }
+          .from('pillbox_commands')
+          .insert([{
+            device_id: patient.pillboxId,
+            command_id: command.command_id,
+            box_number: Number(boxNumber),
+            medicine_name: medicine,
+            dose_time: doseTime,
+            stock_count: quantity,
+            status: 'pending',
+            created_at: command.created_at
+          }]);
+        if (error) remoteError = error.message;
+      } else {
+        remoteError = 'Supabase is not configured';
       }
       saveStateToStorage();
       if (remoteError) {
-        showToast('Saved on Website Only', `Device table update failed: ${remoteError}`, 'amber');
+        showToast('Saved; Hardware Confirmation Pending', `No backend command was confirmed. Website-only status: ${remoteError}`, 'amber');
       } else {
-        showToast('Compartment Saved', 'Settings are saved to the patient record. Hardware synchronization requires compatible ESP32 firmware/backend support.');
+        showToast('Change Queued', 'The setting is saved locally and queued for ESP32. Hardware confirmation is pending.');
       }
       releasePillboxSlotEditor();
       await refreshLinkedPillboxUI();
@@ -4680,6 +4788,11 @@
     async function removePillboxSlot(boxNumber) {
       const patient = getActivePatient();
       if (!patient || !patient.pillboxId) return;
+      if (!isPillboxActiveForPatient(patient)) {
+        showToast('Pillibox Inactive', 'Cannot remove compartments while the ESP32 is disconnected.', 'rose');
+        await refreshLinkedPillboxUI();
+        return;
+      }
       const liveSlot = ((pillboxLiveCache[patient.id] || {}).slots || []).find((item) => Number(item.box_number) === Number(boxNumber));
       let remoteError = '';
       if (liveSlot && liveSlot.fromSupabase && supabaseClient) {
@@ -4695,6 +4808,29 @@
         patient.pillboxHiddenBoxes = Array.from(new Set([...(patient.pillboxHiddenBoxes || []), Number(boxNumber)]));
       } else {
         patient.pillboxHiddenBoxes = (patient.pillboxHiddenBoxes || []).filter((box) => Number(box) !== Number(boxNumber));
+      }
+      patient.pillboxPendingCommands = getPillboxPendingCommands(patient).filter((command) =>
+        !(Number(command.box_number) === Number(boxNumber) && command.status === 'pending')
+      );
+      patient.pillboxPendingCommands.push({
+        command_id: `CFG-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        box_number: Number(boxNumber),
+        action: 'remove',
+        status: 'pending',
+        created_at: new Date().toISOString()
+      });
+      if (supabaseClient) {
+        const command = patient.pillboxPendingCommands[patient.pillboxPendingCommands.length - 1];
+        await supabaseClient
+          .from('pillbox_commands')
+          .insert([{
+            device_id: patient.pillboxId,
+            command_id: command.command_id,
+            box_number: Number(boxNumber),
+            action: 'remove',
+            status: 'pending',
+            created_at: command.created_at
+          }]);
       }
       saveStateToStorage();
       if (remoteError) showToast('Removed from Website Only', `Device table update failed: ${remoteError}`, 'amber');
@@ -4719,6 +4855,7 @@
         const { slots, events, errors } = await fetchPillboxLiveData(patient);
         if (getActivePatient()?.id !== patient.id || !['patient', 'caretaker'].includes(state.currentView)) return;
         pillboxLiveCache[patient.id] = { slots, events, errors, checkedAt: Date.now() };
+        resolvePillboxHardwareConfirmations(patient, events);
         updatePillboxTakenDoseCells(patient);
         const heartbeat = getPillboxHeartbeat(events, slots);
         const isActive = heartbeat > 0 && Date.now() >= heartbeat && Date.now() - heartbeat <= 90000;
@@ -4732,7 +4869,7 @@
           const badge = document.getElementById('patientPillboxStatusBadge');
           badge.textContent = statusText;
           badge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold ${statusClass}`;
-          updatePillboxSlotGrid(document.getElementById('patientPillboxSlotsGrid'), slots, false, errors);
+          updatePillboxSlotGrid(document.getElementById('patientPillboxSlotsGrid'), slots, false, errors, patient);
         }
 
         if (state.currentView === 'caretaker' && caretakerSection) {
@@ -4741,7 +4878,16 @@
           const badge = document.getElementById('caretakerPillboxStatusBadge');
           badge.textContent = statusText;
           badge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold ${statusClass}`;
-          updatePillboxSlotGrid(document.getElementById('caretakerPillboxSlotsGrid'), slots, true, errors);
+          const addButton = document.getElementById('caretakerPillboxAddButton');
+          const editNotice = document.getElementById('caretakerPillboxEditNotice');
+          if (addButton) {
+            addButton.disabled = !isActive;
+            addButton.className = isActive
+              ? 'px-3 py-1 rounded-lg bg-white text-slate-900 text-xs font-semibold hover:bg-slate-100'
+              : 'px-3 py-1 rounded-lg bg-slate-300 text-slate-500 text-xs font-semibold cursor-not-allowed';
+          }
+          if (editNotice) editNotice.classList.toggle('hidden', isActive);
+          updatePillboxSlotGrid(document.getElementById('caretakerPillboxSlotsGrid'), slots, isActive, errors, patient);
           const eventList = document.getElementById('caretakerPillboxEventsList');
           const eventSignature = JSON.stringify((events || []).map((event) => [
             event.event_type,
