@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MediTrack Clinical Portal</title>
-  <link id="siteFavicon" rel="icon" type="image/jpeg" href="" />
+  <link id="siteFavicon" rel="icon" href="" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
@@ -1261,8 +1261,8 @@
     // =========================================================================
     // 0. CONFIGURATION CONSTANTS (SUPABASE & GOOGLE APPS SCRIPT OTP)
     // =========================================================================
-    // Logo file saved in the project root as logo.jpeg (served at /logo.jpeg)
-    const LOGO_DATA_URI = '/logo.jpeg';
+    // The logo is tried in this order. Save it in the same folder as index.html.
+    const LOGO_CANDIDATES = ['logo.jpeg', 'logo.jpg', 'logo.JPEG', 'logo.JPG', 'logo.png', 'logo.webp'];
 
     const SUPABASE_URL = 'https://hmtrahdbyxzlivonjmow.supabase.co';
     const SUPABASE_PUBLIC_KEY = 'sb_publishable_0nAs9-rJa3XF8ys4J4JIFQ_CH4qfzqU';
@@ -1336,13 +1336,29 @@
       });
     }
 
+    // Finds the first logo file that exists next to index.html and applies it
+    // to every logo image and the browser tab icon.
     function applyLogoEverywhere() {
-      if (!LOGO_DATA_URI || LOGO_DATA_URI.startsWith('PASTE_')) return;
+      const imgs = document.querySelectorAll('img[data-logo]');
       const fav = document.getElementById('siteFavicon');
-      if (fav) fav.href = LOGO_DATA_URI;
-      document.querySelectorAll('img[data-logo]').forEach((img) => {
-        img.src = LOGO_DATA_URI;
-      });
+      let idx = 0;
+
+      const tryNext = () => {
+        if (idx >= LOGO_CANDIDATES.length) {
+          console.warn('MediTrack logo not found. Save it as logo.jpeg next to index.html and redeploy.');
+          return;
+        }
+        const src = LOGO_CANDIDATES[idx++];
+        const probe = new Image();
+        probe.onload = () => {
+          imgs.forEach((img) => { img.src = src; });
+          if (fav) fav.href = src;
+        };
+        probe.onerror = tryNext;
+        probe.src = src;
+      };
+
+      tryNext();
     }
     applyLogoEverywhere();
 
