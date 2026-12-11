@@ -6,6 +6,21 @@
   <title>MediTrack Clinical Portal</title>
   <link id="siteFavicon" rel="icon" type="image/jpeg" href="" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            teal: {
+              50: '#eef6fb', 100: '#d9ebf5', 200: '#b5d6ea', 300: '#86bcdb',
+              400: '#4f9ac4', 500: '#2a7aa8', 600: '#0f4f7a', 700: '#0b3d60',
+              800: '#0a3150', 900: '#0b2f4f'
+            }
+          }
+        }
+      }
+    };
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -73,401 +88,309 @@
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
 
   <!-- ========================================================= -->
-  <!-- STEP 1: 4-ROLE LOGIN & REGISTRATION SCREEN                -->
+  <!-- STEP 1: 4-ROLE LOGIN & REGISTRATION SCREEN (BRANDED)      -->
   <!-- ========================================================= -->
-  <div id="viewLogin" class="min-h-screen flex flex-col justify-center items-center px-4 py-10 bg-slate-900 no-print">
-    <div class="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-      <!-- Brand Header -->
-      <div class="px-7 pt-7 pb-5 text-center border-b border-slate-100">
-        <img data-logo alt="MediTrack Logo" class="w-16 h-16 rounded-2xl object-cover border border-slate-800 shadow-sm mx-auto" />
-        <h1 class="text-xl font-bold text-slate-900 mt-3 tracking-tight">MediTrack</h1>
+  <div id="viewLogin" class="min-h-screen relative flex flex-col justify-center items-center px-4 py-10 bg-gradient-to-b from-sky-50 via-white to-sky-100 overflow-hidden no-print">
+    <!-- Decorative background -->
+    <div class="pointer-events-none absolute -top-32 -left-32 w-96 h-96 rounded-full bg-teal-900/10 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-32 -right-24 w-96 h-96 rounded-full bg-teal-600/10 blur-3xl"></div>
+    <div class="pointer-events-none absolute top-8 right-10 text-sky-200 text-6xl font-black select-none">+</div>
+    <div class="pointer-events-none absolute bottom-10 left-8 text-sky-200 text-4xl font-black select-none">+</div>
 
-        <!-- 4-Role Selector Toggle -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 p-1.5 rounded-xl mt-5">
-          <button
-            id="loginRoleDoctorBtn"
-            type="button"
-            onclick="selectLoginRole('doctor')"
-            class="py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm"
-          >
-            Doctor Login
+    <div class="relative w-full max-w-xl">
+      <!-- Brand header: logo image already contains the MediTrack wordmark -->
+      <div class="text-center">
+        <img data-logo alt="MediTrack Logo" class="mx-auto h-44 sm:h-52 w-auto object-contain" />
+        <div class="flex items-center justify-center gap-3 -mt-2">
+          <span class="h-px w-14 sm:w-20 bg-slate-300"></span>
+          <p class="text-sm sm:text-base text-slate-600 font-medium whitespace-nowrap">Care Today. Health Tomorrow.</p>
+          <span class="h-px w-14 sm:w-20 bg-slate-300"></span>
+        </div>
+      </div>
+
+      <!-- 4-Role Selector -->
+      <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white/90 backdrop-blur border border-slate-200 shadow-sm p-1.5 rounded-2xl">
+        <button id="loginRoleDoctorBtn" type="button" onclick="selectLoginRole('doctor')" class="flex items-center justify-center gap-2 py-2.5 px-2 rounded-xl text-xs font-semibold transition-all bg-teal-700 text-white shadow-md">
+          <span data-icon="stethoscope" class="inline-flex w-4 h-4 shrink-0"></span>
+          <span>Doctor Login</span>
+        </button>
+        <button id="loginRolePatientBtn" type="button" onclick="selectLoginRole('patient')" class="flex items-center justify-center gap-2 py-2.5 px-2 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:bg-slate-50">
+          <span data-icon="user" class="inline-flex w-4 h-4 shrink-0"></span>
+          <span>Patient Login</span>
+        </button>
+        <button id="loginRoleCaretakerBtn" type="button" onclick="selectLoginRole('caretaker')" class="flex items-center justify-center gap-2 py-2.5 px-2 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:bg-slate-50">
+          <span data-icon="users" class="inline-flex w-4 h-4 shrink-0"></span>
+          <span>Caretaker Login</span>
+        </button>
+        <button id="loginRolePharmacistBtn" type="button" onclick="selectLoginRole('pharmacist')" class="flex items-center justify-center gap-2 py-2.5 px-2 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:bg-slate-50">
+          <span data-icon="pill" class="inline-flex w-4 h-4 shrink-0"></span>
+          <span>Pharmacist</span>
+        </button>
+      </div>
+
+      <!-- Card -->
+      <div class="mt-5 bg-white rounded-3xl shadow-xl border border-slate-200 p-6 sm:p-8">
+        <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-5">
+          <div id="loginErrorBox" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 font-medium"></div>
+
+          <!-- ============ DOCTOR ============ -->
+          <div id="loginDoctorFields" class="space-y-5">
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+              <button id="docModeSignInBtn" type="button" onclick="setDoctorAuthMode('signin')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm">
+                Sign In
+              </button>
+              <button id="docModeRegisterBtn" type="button" onclick="setDoctorAuthMode('register')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+                Create New Doctor ID
+              </button>
+            </div>
+
+            <div id="doctorSignInPane" class="space-y-5">
+              <div>
+                <label for="doctorEmailInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="id" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Doctor ID, Email, or Full Name
+                </label>
+                <input id="doctorEmailInput" type="text" value="" autocomplete="off" placeholder="Enter Doctor ID, Email, or Full Name" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="doctorPassInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                    <span data-icon="lock" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> 6-Digit Doctor PIN
+                  </label>
+                  <button type="button" onclick="openForgotPinModal('doctor')" class="text-xs font-semibold text-teal-700 hover:underline">Forgot PIN?</button>
+                </div>
+                <input id="doctorPassInput" type="password" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter 6-digit Doctor PIN" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 font-mono tracking-widest placeholder:text-slate-400 placeholder:tracking-normal focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+            </div>
+
+            <div id="doctorRegisterPane" class="space-y-5 hidden">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="regDoctorNameInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                    <span data-icon="user" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Doctor Full Name *
+                  </label>
+                  <input id="regDoctorNameInput" type="text" value="" placeholder="Enter Doctor Full Name" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+                </div>
+                <div>
+                  <label for="regDoctorSpecialtyInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                    <span data-icon="star" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Specialty *
+                  </label>
+                  <div class="relative">
+                    <select id="regDoctorSpecialtyInput" class="w-full appearance-none rounded-xl border border-slate-300 bg-white px-4 py-3 pr-10 text-sm text-slate-800 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15">
+                      <option value="">Select Specialty</option>
+                    </select>
+                    <span data-icon="chevron" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 inline-flex w-4 h-4 text-slate-500"></span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label for="regDoctorClinicInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="building" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Clinic Name &amp; Address *
+                </label>
+                <input id="regDoctorClinicInput" type="text" value="" placeholder="Enter Clinic Name & Address" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="regDoctorContactInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                    <span data-icon="phone" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Contact No. *
+                  </label>
+                  <input id="regDoctorContactInput" type="tel" value="" placeholder="Enter Contact Number" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+                </div>
+                <div>
+                  <label for="regDoctorGmailInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                    <span data-icon="mail" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Registered Email *
+                  </label>
+                  <input id="regDoctorGmailInput" type="email" value="" placeholder="Enter Registered Email" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+                </div>
+              </div>
+              <div>
+                <label for="regDoctorPinInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="lock" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Set 6-Digit PIN *
+                </label>
+                <input id="regDoctorPinInput" type="password" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter 6-digit PIN" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 font-mono tracking-widest placeholder:text-slate-400 placeholder:tracking-normal focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ PATIENT ============ -->
+          <div id="loginPatientFields" class="space-y-5 hidden">
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+              <button id="patModeSignInBtn" type="button" onclick="setPatientAuthMode('signin')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm">
+                Sign In
+              </button>
+              <button id="patModeRegisterBtn" type="button" onclick="setPatientAuthMode('register')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+                Create New Patient ID
+              </button>
+            </div>
+
+            <div id="patientSignInPane" class="space-y-5">
+              <div>
+                <label for="loginPatientNameInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="id" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Patient ID, Full Name, or Email
+                </label>
+                <input id="loginPatientNameInput" type="text" value="" autocomplete="off" placeholder="Enter Patient ID, Full Name, or Email" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="patientPinInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                    <span data-icon="lock" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> 6-Digit Access PIN
+                  </label>
+                  <button type="button" onclick="openForgotPinModal('patient')" class="text-xs font-semibold text-teal-700 hover:underline">Forgot PIN?</button>
+                </div>
+                <input id="patientPinInput" type="password" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter 6-digit PIN" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 font-mono tracking-widest placeholder:text-slate-400 placeholder:tracking-normal focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+            </div>
+
+            <div id="patientRegisterPane" class="space-y-5 hidden">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                <div class="sm:col-span-8">
+                  <label for="regPatientNameInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                    <span data-icon="user" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Patient Full Name *
+                  </label>
+                  <input id="regPatientNameInput" type="text" value="" placeholder="Enter your full name" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+                </div>
+                <div class="sm:col-span-4">
+                  <label for="regPatientAgeInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">Age *</label>
+                  <input id="regPatientAgeInput" type="number" min="1" max="120" value="" placeholder="Age" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="regPatientEmailInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                    <span data-icon="mail" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Patient Email *
+                  </label>
+                  <input id="regPatientEmailInput" type="email" value="" placeholder="Enter Patient Email" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+                </div>
+                <div>
+                  <label for="regCaretakerEmailInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                    <span data-icon="users" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Caretaker Email *
+                  </label>
+                  <input id="regCaretakerEmailInput" type="email" value="" placeholder="Enter Caretaker Email" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+                </div>
+              </div>
+              <div>
+                <label for="regPatientPinInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="lock" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Set 6-Digit Access PIN *
+                </label>
+                <div class="flex items-center gap-2">
+                  <input id="regPatientPinInput" type="text" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter or generate 6-digit PIN" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-mono tracking-wider font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+                  <button type="button" onclick="generateRandomPatientPin()" title="Generate Unique 6-Digit PIN" class="px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 shrink-0">Generate</button>
+                </div>
+              </div>
+
+              <!-- Pillbox purchase option -->
+              <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <p class="text-xs font-semibold text-slate-800">Have you purchased the MediTrack Smart Pillbox?</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 cursor-pointer has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50">
+                    <input type="radio" name="regHasPillbox" value="no" checked onchange="toggleRegPillboxField(false)" class="accent-teal-700" />
+                    No (Website Only)
+                  </label>
+                  <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 cursor-pointer has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50">
+                    <input type="radio" name="regHasPillbox" value="yes" onchange="toggleRegPillboxField(true)" class="accent-teal-700" />
+                    Yes (Connect Pillbox)
+                  </label>
+                </div>
+                <div id="regPillboxIdWrap" class="hidden pt-1">
+                  <label for="regPatientPillboxIdInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Generated Pillbox Device ID</label>
+                  <div class="flex gap-2">
+                    <input id="regPatientPillboxIdInput" type="text" value="" readonly aria-describedby="regPillboxIdHelp" class="flex-1 rounded-xl border border-slate-300 bg-slate-100 px-3 py-2.5 text-xs font-mono font-bold tracking-wider text-slate-900" />
+                    <button type="button" onclick="copyPillboxDeviceId()" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Copy</button>
+                  </div>
+                  <p id="regPillboxIdHelp" class="text-[11px] text-slate-500 mt-1.5">A unique 12-character ID (letters, numbers and a hyphen) is generated for ESP32 configuration. This website does not connect to hardware until firmware/backend sync is configured.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ CARETAKER ============ -->
+          <div id="loginCaretakerFields" class="space-y-5 hidden">
+            <div>
+              <label for="caretakerEmailLoginInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                <span data-icon="mail" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Registered Caretaker Email *
+              </label>
+              <input id="caretakerEmailLoginInput" type="email" value="" autocomplete="off" placeholder="Enter Registered Caretaker Email" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="caretakerPinLoginInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                  <span data-icon="lock" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> 6-Digit Caretaker PIN *
+                </label>
+                <button type="button" onclick="openForgotPinModal('caretaker')" class="text-xs font-semibold text-teal-700 hover:underline">Forgot PIN?</button>
+              </div>
+              <input id="caretakerPinLoginInput" type="password" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter 6-digit PIN" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 font-mono tracking-widest placeholder:text-slate-400 placeholder:tracking-normal focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+            </div>
+          </div>
+
+          <!-- ============ PHARMACIST ============ -->
+          <div id="loginPharmacistFields" class="space-y-5 hidden">
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+              <button id="pharmModeSignInBtn" type="button" onclick="setPharmacistAuthMode('signin')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm">
+                Sign In
+              </button>
+              <button id="pharmModeRegisterBtn" type="button" onclick="setPharmacistAuthMode('register')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+                Create New Store ID
+              </button>
+            </div>
+
+            <div id="pharmacistSignInPane" class="space-y-5">
+              <div>
+                <label for="pharmacistStoreInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="building" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Store ID, Store Name, or Registered Email
+                </label>
+                <input id="pharmacistStoreInput" type="text" value="" autocomplete="off" placeholder="Enter Store ID, Store Name, or Email" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="pharmacistPassInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                    <span data-icon="lock" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> 6-Digit Store PIN
+                  </label>
+                  <button type="button" onclick="openForgotPinModal('pharmacist')" class="text-xs font-semibold text-teal-700 hover:underline">Forgot PIN?</button>
+                </div>
+                <input id="pharmacistPassInput" type="password" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter 6-digit Store PIN" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 font-mono tracking-widest placeholder:text-slate-400 placeholder:tracking-normal focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+            </div>
+
+            <div id="pharmacistRegisterPane" class="space-y-5 hidden">
+              <div>
+                <label for="regPharmacistStoreNameInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="building" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Pharmacy / Store Name *
+                </label>
+                <input id="regPharmacistStoreNameInput" type="text" value="" placeholder="Enter Pharmacy / Store Name" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+              <div>
+                <label for="regPharmacistEmailInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="mail" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Registered Store Email (For PIN Recovery) *
+                </label>
+                <input id="regPharmacistEmailInput" type="email" value="" placeholder="Enter Registered Store Email" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+              <div>
+                <label for="regPharmacistPinInput" class="flex items-center gap-2 text-xs font-semibold text-slate-800 mb-1.5">
+                  <span data-icon="lock" class="inline-flex w-4 h-4 text-teal-800 shrink-0"></span> Set 6-Digit Store PIN *
+                </label>
+                <input id="regPharmacistPinInput" type="password" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter 6-digit PIN" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 font-mono tracking-widest placeholder:text-slate-400 placeholder:tracking-normal focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15" />
+              </div>
+            </div>
+          </div>
+
+          <button id="loginSubmitBtn" type="submit" class="w-full py-3.5 rounded-xl bg-teal-900 hover:bg-teal-800 text-white font-semibold text-sm shadow-lg transition">
+            Sign In to Doctor Portal
           </button>
-          <button
-            id="loginRolePatientBtn"
-            type="button"
-            onclick="selectLoginRole('patient')"
-            class="py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900"
-          >
-            Patient Login
-          </button>
-          <button
-            id="loginRoleCaretakerBtn"
-            type="button"
-            onclick="selectLoginRole('caretaker')"
-            class="py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900"
-          >
-            Caretaker Login
-          </button>
-          <button
-            id="loginRolePharmacistBtn"
-            type="button"
-            onclick="selectLoginRole('pharmacist')"
-            class="py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900"
-          >
-            Pharmacist
+        </form>
+
+        <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span>Fresh start? Create an ID above to begin.</span>
+          <button type="button" onclick="resetAllPortalData()" class="inline-flex items-center gap-1.5 font-semibold text-rose-600 hover:text-rose-700 hover:underline">
+            <span data-icon="trash" class="inline-flex w-3.5 h-3.5"></span> Clear Saved Data
           </button>
         </div>
       </div>
 
-      <!-- Login & Registration Form -->
-      <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="p-7 space-y-4">
-        <div id="loginErrorBox" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 font-medium"></div>
-
-        <!-- DOCTOR SECTION -->
-        <div id="loginDoctorFields" class="space-y-3.5">
-          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-1">
-            <button
-              id="docModeSignInBtn"
-              type="button"
-              onclick="setDoctorAuthMode('signin')"
-              class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm"
-            >
-              Sign In
-            </button>
-            <button
-              id="docModeRegisterBtn"
-              type="button"
-              onclick="setDoctorAuthMode('register')"
-              class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900"
-            >
-              Create New Doctor ID
-            </button>
-          </div>
-
-          <div id="doctorSignInPane" class="space-y-3.5">
-            <div>
-              <label for="doctorEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">
-                Doctor ID, Email, or Full Name
-              </label>
-              <input
-                id="doctorEmailInput"
-                type="text"
-                value=""
-                autocomplete="off"
-                placeholder="Enter Doctor ID, Email, or Full Name"
-                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label for="doctorPassInput" class="block text-xs font-semibold text-slate-700">
-                  6-Digit Doctor PIN
-                </label>
-                <button
-                  type="button"
-                  onclick="openForgotPinModal('doctor')"
-                  class="text-xs font-semibold text-teal-600 hover:text-teal-700 hover:underline"
-                >
-                  Forgot PIN?
-                </button>
-              </div>
-              <input
-                id="doctorPassInput"
-                type="password"
-                minlength="6"
-                maxlength="6"
-                pattern="[0-9]{6}"
-                inputmode="numeric"
-                value=""
-                placeholder="Enter 6-digit Doctor PIN"
-                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 font-mono tracking-widest focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div id="doctorRegisterPane" class="space-y-3 hidden">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label for="regDoctorNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Doctor Full Name *</label>
-                <input id="regDoctorNameInput" type="text" value="" placeholder="Enter Doctor Full Name" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-              </div>
-              <div>
-                <label for="regDoctorSpecialtyInput" class="block text-xs font-semibold text-slate-700 mb-1">Specialty *</label>
-                <select id="regDoctorSpecialtyInput" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none">
-                  <option value="">Select Specialty</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label for="regDoctorClinicInput" class="block text-xs font-semibold text-slate-700 mb-1">Clinic Name &amp; Address *</label>
-              <input id="regDoctorClinicInput" type="text" value="" placeholder="Enter Clinic Name & Address" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label for="regDoctorContactInput" class="block text-xs font-semibold text-slate-700 mb-1">Contact No. *</label>
-                <input id="regDoctorContactInput" type="tel" value="" placeholder="Enter Contact Number" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-              </div>
-              <div>
-                <label for="regDoctorGmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Registered Email *</label>
-                <input id="regDoctorGmailInput" type="email" value="" placeholder="Enter Registered Email" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-              </div>
-            </div>
-            <div>
-              <label for="regDoctorPinInput" class="block text-xs font-semibold text-slate-700 mb-1">Set 6-Digit PIN *</label>
-              <input id="regDoctorPinInput" type="password" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter 6-digit PIN" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-mono tracking-widest text-slate-800 focus:border-teal-600 focus:outline-none" />
-            </div>
-          </div>
-        </div>
-
-        <!-- PATIENT SECTION -->
-        <div id="loginPatientFields" class="space-y-3.5 hidden">
-          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-1">
-            <button
-              id="patModeSignInBtn"
-              type="button"
-              onclick="setPatientAuthMode('signin')"
-              class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm"
-            >
-              Sign In
-            </button>
-            <button
-              id="patModeRegisterBtn"
-              type="button"
-              onclick="setPatientAuthMode('register')"
-              class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900"
-            >
-              Create New Patient ID
-            </button>
-          </div>
-
-          <div id="patientSignInPane" class="space-y-3.5">
-            <div>
-              <label for="loginPatientNameInput" class="block text-xs font-semibold text-slate-700 mb-1">
-                Patient ID, Full Name, or Email
-              </label>
-              <input
-                id="loginPatientNameInput"
-                type="text"
-                value=""
-                autocomplete="off"
-                placeholder="Enter Patient ID, Full Name, or Email"
-                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label for="patientPinInput" class="block text-xs font-semibold text-slate-700">6-Digit Access PIN</label>
-                <button type="button" onclick="openForgotPinModal('patient')" class="text-xs font-semibold text-teal-600 hover:text-teal-700 hover:underline">
-                  Forgot PIN?
-                </button>
-              </div>
-              <input
-                id="patientPinInput"
-                type="password"
-                minlength="6"
-                maxlength="6"
-                pattern="[0-9]{6}"
-                inputmode="numeric"
-                value=""
-                placeholder="Enter 6-digit PIN"
-                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 font-mono tracking-widest focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div id="patientRegisterPane" class="space-y-3 hidden">
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-              <div class="sm:col-span-8">
-                <label for="regPatientNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Patient Full Name *</label>
-                <input id="regPatientNameInput" type="text" value="" placeholder="Enter your full name" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-              </div>
-              <div class="sm:col-span-4">
-                <label for="regPatientAgeInput" class="block text-xs font-semibold text-slate-700 mb-1">Age *</label>
-                <input id="regPatientAgeInput" type="number" min="1" max="120" value="" placeholder="Age" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-              </div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label for="regPatientEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Patient Email *</label>
-                <input id="regPatientEmailInput" type="email" value="" placeholder="Enter Patient Email" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-              </div>
-              <div>
-                <label for="regCaretakerEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Caretaker Email *</label>
-                <input id="regCaretakerEmailInput" type="email" value="" placeholder="Enter Caretaker Email" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-              </div>
-            </div>
-            <div>
-              <label for="regPatientPinInput" class="block text-xs font-semibold text-slate-700 mb-1">Set 6-Digit Access PIN *</label>
-              <div class="flex items-center gap-1.5">
-                <input id="regPatientPinInput" type="text" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter or generate 6-digit PIN" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-mono tracking-wider font-semibold text-slate-900 focus:border-teal-600 focus:outline-none" />
-                <button type="button" onclick="generateRandomPatientPin()" title="Generate Unique 6-Digit PIN" class="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 shrink-0">
-                  Gen
-                </button>
-              </div>
-            </div>
-
-            <!-- Pillbox Purchase Option -->
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
-              <label class="block text-xs font-semibold text-slate-700">
-                Have you purchased the MediTrack Smart Pillbox?
-              </label>
-              <div class="flex items-center gap-4 text-xs font-semibold text-slate-700">
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" name="regHasPillbox" value="no" checked onchange="toggleRegPillboxField(false)" class="accent-teal-600" />
-                  No (Website Only)
-                </label>
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="radio" name="regHasPillbox" value="yes" onchange="toggleRegPillboxField(true)" class="accent-teal-600" />
-                  Yes (Connect Pillbox)
-                </label>
-              </div>
-              <div id="regPillboxIdWrap" class="hidden pt-1">
-                <label for="regPatientPillboxIdInput" class="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Generated Pillbox Device ID
-                </label>
-                <div class="flex gap-2">
-                  <input
-                    id="regPatientPillboxIdInput"
-                    type="text"
-                    value=""
-                    readonly
-                    aria-describedby="regPillboxIdHelp"
-                    class="flex-1 rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-mono font-bold tracking-wider text-slate-900"
-                  />
-                  <button type="button" onclick="copyPillboxDeviceId()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Copy</button>
-                </div>
-                <p id="regPillboxIdHelp" class="text-[11px] text-slate-500 mt-1">A unique 12-character ID (letters, numbers and a hyphen) is generated for ESP32 configuration. This website does not connect to hardware until firmware/backend sync is configured.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- CARETAKER SECTION (EMAIL + PIN ONLY) -->
-        <div id="loginCaretakerFields" class="space-y-3.5 hidden">
-          <div>
-            <label for="caretakerEmailLoginInput" class="block text-xs font-semibold text-slate-700 mb-1">
-              Registered Caretaker Email *
-            </label>
-            <input
-              id="caretakerEmailLoginInput"
-              type="email"
-              value=""
-              autocomplete="off"
-              placeholder="Enter Registered Caretaker Email"
-              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-teal-600 focus:outline-none"
-            />
-          </div>
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="caretakerPinLoginInput" class="block text-xs font-semibold text-slate-700">6-Digit Caretaker PIN *</label>
-              <button
-                type="button"
-                onclick="openForgotPinModal('caretaker')"
-                class="text-xs font-semibold text-teal-600 hover:text-teal-700 hover:underline"
-              >
-                Forgot PIN?
-              </button>
-            </div>
-            <input
-              id="caretakerPinLoginInput"
-              type="password"
-              minlength="6"
-              maxlength="6"
-              pattern="[0-9]{6}"
-              inputmode="numeric"
-              value=""
-              placeholder="Enter 6-digit PIN"
-              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 font-mono tracking-widest focus:border-teal-600 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <!-- PHARMACIST SECTION (SIGN IN / CREATE NEW STORE + EMAIL PIN RECOVERY) -->
-        <div id="loginPharmacistFields" class="space-y-3.5 hidden">
-          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-1">
-            <button
-              id="pharmModeSignInBtn"
-              type="button"
-              onclick="setPharmacistAuthMode('signin')"
-              class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm"
-            >
-              Sign In
-            </button>
-            <button
-              id="pharmModeRegisterBtn"
-              type="button"
-              onclick="setPharmacistAuthMode('register')"
-              class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900"
-            >
-              Create New Store ID
-            </button>
-          </div>
-
-          <div id="pharmacistSignInPane" class="space-y-3.5">
-            <div>
-              <label for="pharmacistStoreInput" class="block text-xs font-semibold text-slate-700 mb-1">
-                Store ID, Store Name, or Registered Email
-              </label>
-              <input
-                id="pharmacistStoreInput"
-                type="text"
-                value=""
-                autocomplete="off"
-                placeholder="Enter Store ID, Store Name, or Email"
-                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label for="pharmacistPassInput" class="block text-xs font-semibold text-slate-700">6-Digit Store PIN</label>
-                <button
-                  type="button"
-                  onclick="openForgotPinModal('pharmacist')"
-                  class="text-xs font-semibold text-teal-600 hover:text-teal-700 hover:underline"
-                >
-                  Forgot PIN?
-                </button>
-              </div>
-              <input
-                id="pharmacistPassInput"
-                type="password"
-                minlength="6"
-                maxlength="6"
-                pattern="[0-9]{6}"
-                inputmode="numeric"
-                value=""
-                placeholder="Enter 6-digit Store PIN"
-                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 font-mono tracking-widest focus:border-teal-600 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div id="pharmacistRegisterPane" class="space-y-3 hidden">
-            <div>
-              <label for="regPharmacistStoreNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Pharmacy / Store Name *</label>
-              <input id="regPharmacistStoreNameInput" type="text" value="" placeholder="Enter Pharmacy / Store Name" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-            </div>
-            <div>
-              <label for="regPharmacistEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Registered Store Email (For PIN Recovery) *</label>
-              <input id="regPharmacistEmailInput" type="email" value="" placeholder="Enter Registered Store Email" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-teal-600 focus:outline-none" />
-            </div>
-            <div>
-              <label for="regPharmacistPinInput" class="block text-xs font-semibold text-slate-700 mb-1">Set 6-Digit Store PIN *</label>
-              <input id="regPharmacistPinInput" type="password" minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" value="" placeholder="Enter 6-digit PIN" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-mono tracking-widest text-slate-800 focus:border-teal-600 focus:outline-none" />
-            </div>
-          </div>
-        </div>
-
-        <button id="loginSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition">
-          Sign In to Doctor Portal
-        </button>
-        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-          <span>Fresh start? Create an ID above to begin.</span>
-          <button type="button" onclick="resetAllPortalData()" class="text-rose-500 hover:text-rose-700 font-semibold hover:underline">
-            Clear Saved Data
-          </button>
-        </div>
-      </form>
+      <!-- Heartbeat accent -->
+      <div class="mt-8 flex justify-center">
+        <svg viewBox="0 0 300 40" class="w-72 h-10 text-teal-900/60" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <path d="M0 20 H100 L110 20 L118 6 L126 34 L134 12 L140 20 H300" />
+        </svg>
+      </div>
     </div>
   </div>
 
@@ -726,7 +649,7 @@
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
       <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <img data-logo alt="MediTrack Logo" class="w-10 h-10 rounded-xl object-cover border border-slate-800 shrink-0" />
+          <img data-logo alt="MediTrack Logo" class="h-12 w-auto object-contain shrink-0" />
           <div>
             <div class="flex items-center gap-2">
               <span class="font-bold text-sm sm:text-base text-slate-900">MediTrack</span>
@@ -1128,7 +1051,7 @@
       </section>
 
       <!-- ===================================================== -->
-      <!-- CARETAKER INTERFACE (CLEAN, NO FAKE MISSED DOSES)     -->
+      <!-- CARETAKER INTERFACE (DEVICE-SYNCED COUNTS, TIMES & QUANTITIES) -->
       <!-- ===================================================== -->
       <section id="viewCaretaker" class="space-y-5 hidden">
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
@@ -1338,8 +1261,8 @@
     // =========================================================================
     // 0. CONFIGURATION CONSTANTS (SUPABASE & GOOGLE APPS SCRIPT OTP)
     // =========================================================================
-    // Paste your logo as a data URI here once. It is used for the favicon and every logo spot.
-    const LOGO_DATA_URI = 'PASTE_YOUR_LOGO_DATA_URI_HERE';
+    // Logo file saved in the project root as logo.jpeg (served at /logo.jpeg)
+    const LOGO_DATA_URI = '/logo.jpeg';
 
     const SUPABASE_URL = 'https://hmtrahdbyxzlivonjmow.supabase.co';
     const SUPABASE_PUBLIC_KEY = 'sb_publishable_0nAs9-rJa3XF8ys4J4JIFQ_CH4qfzqU';
@@ -1387,6 +1310,31 @@
       'Hepatologist',
       'Spine Specialist'
     ];
+
+    // Icon set used by the login screen (data-icon="name")
+    const ICONS = {
+      stethoscope: '<path d="M6 3v5a4 4 0 0 0 8 0V3"/><path d="M10 12v1a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="9" r="2"/>',
+      user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+      users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-5.5 6.5-5.5s6.5 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.6c2 .8 3 2.6 3 5.4"/>',
+      pill: '<path d="M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z"/><path d="m8.5 8.5 7 7"/>',
+      id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2"/><path d="M14 10h4M14 14h3"/>',
+      lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+      building: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
+      phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+      mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+      star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+      chevron: '<path d="m6 9 6 6 6-6"/>',
+      trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'
+    };
+
+    function renderIcons(root = document) {
+      root.querySelectorAll('[data-icon]').forEach((el) => {
+        const body = ICONS[el.dataset.icon];
+        if (!body) return;
+        el.innerHTML =
+          `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full" aria-hidden="true">${body}</svg>`;
+      });
+    }
 
     function applyLogoEverywhere() {
       if (!LOGO_DATA_URI || LOGO_DATA_URI.startsWith('PASTE_')) return;
@@ -1903,15 +1851,15 @@
       const submitBtn = document.getElementById('loginSubmitBtn');
 
       if (mode === 'register') {
-        regBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm';
-        signInBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        regBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm';
+        signInBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900';
         signInPane.classList.add('hidden');
         regPane.classList.remove('hidden');
         fillSpecialtySelect(document.getElementById('regDoctorSpecialtyInput'));
         submitBtn.textContent = 'Create Doctor Profile & Sign In';
       } else {
-        signInBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm';
-        regBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        signInBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm';
+        regBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900';
         regPane.classList.add('hidden');
         signInPane.classList.remove('hidden');
         submitBtn.textContent = 'Sign In to Doctor Portal';
@@ -1928,14 +1876,14 @@
       const submitBtn = document.getElementById('loginSubmitBtn');
 
       if (mode === 'register') {
-        regBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm';
-        signInBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        regBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm';
+        signInBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900';
         signInPane.classList.add('hidden');
         regPane.classList.remove('hidden');
         submitBtn.textContent = 'Create Patient ID & Sign In';
       } else {
-        signInBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm';
-        regBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        signInBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm';
+        regBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900';
         regPane.classList.add('hidden');
         signInPane.classList.remove('hidden');
         submitBtn.textContent = 'Sign In to Patient Portal';
@@ -1952,14 +1900,14 @@
       const submitBtn = document.getElementById('loginSubmitBtn');
 
       if (mode === 'register') {
-        regBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm';
-        signInBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        regBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm';
+        signInBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900';
         signInPane.classList.add('hidden');
         regPane.classList.remove('hidden');
         submitBtn.textContent = 'Create Store ID & Sign In';
       } else {
-        signInBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition bg-teal-600 text-white shadow-sm';
-        regBtn.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        signInBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition bg-teal-700 text-white shadow-sm';
+        regBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition text-slate-600 hover:text-slate-900';
         regPane.classList.add('hidden');
         signInPane.classList.remove('hidden');
         submitBtn.textContent = 'Sign In to Pharmacist Scanner';
@@ -1983,8 +1931,8 @@
       };
       const submitBtn = document.getElementById('loginSubmitBtn');
 
-      const inactiveClass = 'py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
-      const activeClass = 'py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm';
+      const inactiveClass = 'flex items-center justify-center gap-2 py-2.5 px-2 rounded-xl text-xs font-semibold transition-all text-slate-600 hover:bg-slate-50';
+      const activeClass = 'flex items-center justify-center gap-2 py-2.5 px-2 rounded-xl text-xs font-semibold transition-all bg-teal-700 text-white shadow-md';
 
       Object.keys(btns).forEach((k) => {
         if (btns[k]) btns[k].className = inactiveClass;
@@ -5103,6 +5051,7 @@
 
     // Initialize Application on Load
     window.addEventListener('DOMContentLoaded', async () => {
+      renderIcons();
       applyLogoEverywhere();
       loadStateFromStorage();
       await hydrateStateFromCloud();
