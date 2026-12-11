@@ -4564,6 +4564,37 @@
       return candidates.length ? Math.max(...candidates) : 0;
     }
 
+    function getCompartmentTakenStatus(events, boxNumber) {
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const takenEvents = (events || []).filter((event) => {
+        const type = String(event.event_type || '').toUpperCase();
+        const timestamp = new Date(event.created_at || 0).getTime();
+        return (
+          ['TAKEN', 'DOSE_TAKEN', 'MEDICATION_TAKEN'].includes(type) &&
+          Number(event.box_number) === Number(boxNumber) &&
+          Number.isFinite(timestamp) &&
+          timestamp >= todayStart.getTime()
+        );
+      });
+      if (takenEvents.length === 0) {
+        return { text: 'Taken: Not reported', count: 0 };
+      }
+      const latest = takenEvents.reduce((latestEvent, event) => {
+        return new Date(event.created_at).getTime() > new Date(latestEvent.created_at).getTime()
+          ? event
+          : latestEvent;
+      }, takenEvents[0]);
+      const latestTime = new Date(latest.created_at).toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      return {
+        text: `${takenEvents.length} taken today · ${latestTime}`,
+        count: takenEvents.length
+      };
+    }
+
     function resolvePillboxHardwareConfirmations(patient, events) {
       const pendingCommands = getPillboxPendingCommands(patient);
       if (pendingCommands.length === 0) return false;
@@ -4603,6 +4634,10 @@
           const isLow = quantity <= 3;
           const pendingCommand = patient ? getPendingHardwareCommand(patient, slot.box_number) : null;
           const confirmedCommand = patient ? getConfirmedHardwareCommand(patient, slot.box_number) : null;
+          const takenStatus = getCompartmentTakenStatus(
+            patient ? (pillboxLiveCache[patient.id] || {}).events || [] : [],
+            slot.box_number
+          );
           const pendingBadge = pendingCommand
             ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">PENDING HARDWARE CONFIRMATION</span>'
             : '';
@@ -4623,6 +4658,9 @@
                 <label class="block text-[11px] font-semibold text-slate-600">Medicine
                   <input id="pillboxMedicine_${slot.box_number}" type="text" maxlength="80" value="${medicineName}" placeholder="Medicine name" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900" />
                 </label>
+                <div class="rounded-lg bg-slate-100 px-2.5 py-2 text-[11px] ${takenStatus.count > 0 ? 'text-emerald-700 font-bold' : 'text-slate-500'}">
+                  ${escapePillboxHtml(takenStatus.text)}
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                   <label class="block text-[11px] font-semibold text-slate-600">Dose time
                     <input id="pillboxTime_${slot.box_number}" type="time" value="${doseTime}" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900" />
@@ -4652,6 +4690,7 @@
                 <span class="text-slate-500">Dose: <strong class="text-slate-800">${escapePillboxHtml(slot.dose_time || 'Not set')}</strong></span>
                 <span class="font-bold ${isLow ? 'text-rose-700' : 'text-teal-700'}">${quantity} left</span>
               </div>
+              <p class="text-[11px] ${takenStatus.count > 0 ? 'text-emerald-700 font-bold' : 'text-slate-500'}">${escapePillboxHtml(takenStatus.text)}</p>
             </div>
           `;
         })
@@ -4671,6 +4710,11 @@
           medicine_name: command.medicine_name,
           dose_time: command.dose_time,
           stock_count: command.stock_count
+        }))) +
+        '|' + JSON.stringify(((pillboxLiveCache[(patient && patient.id)] || {}).events || []).map((event) => ({
+          event_type: event.event_type,
+          box_number: event.box_number,
+          created_at: event.created_at
         })));
       if (grid.dataset.slotsSignature === signature) return;
       if (editable && grid.contains(document.activeElement)) return;
