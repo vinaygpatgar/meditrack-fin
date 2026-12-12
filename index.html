@@ -1596,35 +1596,58 @@
       }
     }
 
-    async function syncStateToCloud() {
-      if (!supabaseClient) return;
-      try {
-        const payload = JSON.stringify({
-          doctors: state.doctors,
-          pharmacists: state.pharmacists,
-          patients: state.patients,
-          prescriptions: state.prescriptions,
-          caretakerLogs: state.caretakerLogs,
-          updatedAt: new Date().toISOString()
+    function buildCloudStatePayload() {
+      return JSON.stringify({
+        doctors: state.doctors,
+        pharmacists: state.pharmacists,
+        patients: state.patients,
+        prescriptions: state.prescriptions,
+        caretakerLogs: state.caretakerLogs,
+        updatedAt: new Date().toISOString()
+      });
+    }
+
+    // Strict cloud write used by password/PIN recovery. Never report success
+    // unless Supabase Storage confirms that the updated JSON was uploaded.
+    async function syncStateToCloudStrict() {
+      if (!supabaseClient) {
+        throw new Error('Supabase is not initialized. Check the project URL and publishable key.');
+      }
+
+      const payload = buildCloudStatePayload();
+      const { data, error } = await supabaseClient.storage
+        .from('prescriptions')
+        .upload(CLOUD_DB_PATH, new Blob([payload], { type: 'application/json' }), {
+          contentType: 'application/json',
+          upsert: true,
+          cacheControl: '0'
         });
-        await supabaseClient.storage
-          .from('prescriptions')
-          .upload(CLOUD_DB_PATH, new Blob([payload], { type: 'application/json' }), {
-            contentType: 'application/json',
-            upsert: true
-          });
+
+      if (error) {
+        throw new Error(error.message || 'Supabase could not save the updated account.');
+      }
+      if (!data) {
+        throw new Error('Supabase did not confirm the account update.');
+      }
+      return data;
+    }
+
+    async function syncStateToCloud() {
+      try {
+        await syncStateToCloudStrict();
       } catch (err) {
-        // Silent background fallback
+        console.error('MediTrack cloud sync failed:', err);
       }
     }
 
-    function saveStateToStorage() {
+    function saveStateToStorage(skipCloudSync = false) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (err) {
-        // Ignore storage quota errors
+        console.error('MediTrack local save failed:', err);
+        throw new Error('Could not save the account in this browser.');
       }
-      syncStateToCloud();
+      if (!skipCloudSync) syncStateToCloud();
     }
 
     async function resetAllPortalData() {
@@ -2207,8 +2230,23 @@
         pharmacist: 'Pharmacist Store PIN Reset',
         patient: 'Patient PIN Reset'
       };
-      dispatchRealOtpEmail(targetEmail, targetName, generatedCode, roleLabels[state.forgotRole] || 'PIN Reset').catch(() => {});
-      showToast('Verification Code Sent', `Check ${targetEmail} for your 6-digit code (valid for 2 minutes).`);
+      dispatchRealOtpEmail(targetEmail, targetName, generatedCode, roleLabels[state.forgotRole] || 'PIN Reset')
+        .then((sent) => {
+          if (!sent) {
+            const feedback = document.getElementById('forgotModalFeedback');
+            feedback.className = 'rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 font-medium';
+            feedback.textContent = 'The email service did not confirm sending. Check the Google Apps Script deployment and try again.';
+            feedback.classList.remove('hidden');
+          }
+        })
+        .catch((error) => {
+          console.error('OTP email dispatch failed:', error);
+          const feedback = document.getElementById('forgotModalFeedback');
+          feedback.className = 'rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 font-medium';
+          feedback.textContent = 'Could not contact the email service. Please try again.';
+          feedback.classList.remove('hidden');
+        });
+      showToast('Verification Code Requested', `Check ${targetEmail} for your 6-digit code (valid for 2 minutes).`);
     }
 
     function updateOtpCountdownDisplay() {
@@ -2231,69 +2269,126 @@
       document.getElementById('forgotPatientNewPinInput').value = generateUniqueSixDigitPinValue();
     }
 
-    function handleForgotPinSubmit(event) {
+    async function handleForgotPinSubmit(event) {
       event.preventDefault();
+
       const feedback = document.getElementById('forgotModalFeedback');
+      const submitBtn = document.getElementById('verifyAndUpdatePinBtn');
+      const showFeedback = (message, tone = 'rose') => {
+        feedback.className = `rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+          tone === 'teal'
+            ? 'bg-teal-50 border-teal-200 text-teal-800'
+            : 'bg-rose-50 border-rose-200 text-rose-800'
+        }`;
+        feedback.textContent = message;
+        feedback.classList.remove('hidden');
+      };
+
       if (!otpSession.code || Date.now() > otpSession.expiresAt) {
-        feedback.className = 'rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 font-medium';
-        feedback.textContent = 'Verification code expired. Please resend.';
-        feedback.classList.remove('hidden');
-        return;
-      }
-      const enteredOtp = (document.getElementById('enteredOtpCodeInput').value || '').trim();
-      if (enteredOtp !== otpSession.code) {
-        feedback.className = 'rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 font-medium';
-        feedback.textContent = 'Invalid 6-digit verification code.';
-        feedback.classList.remove('hidden');
+        showFeedback('Verification code expired. Please resend it.');
         return;
       }
 
+      const enteredOtp = (document.getElementById('enteredOtpCodeInput').value || '').trim();
+      if (enteredOtp !== otpSession.code) {
+        showFeedback('Invalid 6-digit verification code.');
+        return;
+      }
+
+      let newPinVal = '';
+      let updatedAccount = false;
+      let successTitle = 'PIN Updated';
+      let successMessage = 'Your new PIN has been saved.';
+
       if (state.forgotRole === 'doctor') {
-        const newPinVal = (document.getElementById('forgotDoctorNewPinInput').value || '').trim();
-        if (!/^\d{6}$/.test(newPinVal)) return;
-        const doc = state.doctors.find((d) => d.id === otpSession.targetDoctorId) || getActiveDoctor();
-        if (doc) doc.pin = newPinVal;
-        state.doctorPin = newPinVal;
-        saveStateToStorage();
-        closeForgotPinModal();
-        showToast('Doctor PIN Updated', 'You can now sign in with your new 6-digit PIN.');
+        newPinVal = (document.getElementById('forgotDoctorNewPinInput').value || '').trim();
+        if (!/^\d{6}$/.test(newPinVal)) {
+          showFeedback('Doctor PIN must contain exactly 6 digits.');
+          return;
+        }
+        const doc = state.doctors.find((d) => String(d.id) === String(otpSession.targetDoctorId));
+        if (!doc) {
+          showFeedback('The Doctor account could not be found. Close this window, refresh, and try again.');
+          return;
+        }
+        doc.pin = newPinVal;
+        if (String(state.activeDoctorId) === String(doc.id)) state.doctorPin = newPinVal;
+        updatedAccount = true;
+        successTitle = 'Doctor PIN Updated';
+        successMessage = 'Sign in using your new 6-digit Doctor PIN.';
       } else if (state.forgotRole === 'caretaker') {
-        const newPinVal = (document.getElementById('forgotCaretakerNewPinInput').value || '').trim();
+        newPinVal = (document.getElementById('forgotCaretakerNewPinInput').value || '').trim();
         if (!/^\d{6}$/.test(newPinVal)) {
-          feedback.className = 'rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 font-medium';
-          feedback.textContent = 'New Caretaker PIN must be exactly 6 digits.';
-          feedback.classList.remove('hidden');
+          showFeedback('Caretaker PIN must contain exactly 6 digits.');
           return;
         }
-        state.patients.forEach((p) => {
-          if ((p.caretakerEmail || '').trim().toLowerCase() === (otpSession.targetEmail || '').toLowerCase()) {
-            p.caretakerPin = newPinVal;
-          }
-        });
-        saveStateToStorage();
-        closeForgotPinModal();
-        showToast('Caretaker PIN Updated', 'You can now sign in with your new 6-digit PIN.');
+        const linkedPatients = state.patients.filter(
+          (p) => (p.caretakerEmail || '').trim().toLowerCase() === (otpSession.targetEmail || '').trim().toLowerCase()
+        );
+        if (!linkedPatients.length) {
+          showFeedback('No patient account is linked to this Caretaker email.');
+          return;
+        }
+        linkedPatients.forEach((p) => { p.caretakerPin = newPinVal; });
+        updatedAccount = true;
+        successTitle = 'Caretaker PIN Updated';
+        successMessage = 'Sign in using your new 6-digit Caretaker PIN.';
       } else if (state.forgotRole === 'pharmacist') {
-        const newPinVal = (document.getElementById('forgotPharmacistNewPinInput').value || '').trim();
+        newPinVal = (document.getElementById('forgotPharmacistNewPinInput').value || '').trim();
         if (!/^\d{6}$/.test(newPinVal)) {
-          feedback.className = 'rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 font-medium';
-          feedback.textContent = 'New Store PIN must be exactly 6 digits.';
-          feedback.classList.remove('hidden');
+          showFeedback('Store PIN must contain exactly 6 digits.');
           return;
         }
-        const pharm = state.pharmacists.find((o) => o.id === otpSession.targetPharmacistId);
-        if (pharm) pharm.pin = newPinVal;
-        saveStateToStorage();
-        closeForgotPinModal();
-        showToast('Store PIN Updated', 'You can now sign in with your new 6-digit Store PIN.');
+        const pharm = state.pharmacists.find((o) => String(o.id) === String(otpSession.targetPharmacistId));
+        if (!pharm) {
+          showFeedback('The Pharmacist account could not be found. Close this window, refresh, and try again.');
+          return;
+        }
+        pharm.pin = newPinVal;
+        updatedAccount = true;
+        successTitle = 'Store PIN Updated';
+        successMessage = 'Sign in using your new 6-digit Store PIN.';
       } else {
-        const matched = state.patients.find((p) => p.id === otpSession.targetPatientId);
-        const newPinVal = (document.getElementById('forgotPatientNewPinInput').value || '').trim();
-        if (!matched || !/^\d{6}$/.test(newPinVal)) return;
-        matched.pin = newPinVal;
-        saveStateToStorage();
+        newPinVal = (document.getElementById('forgotPatientNewPinInput').value || '').trim();
+        if (!/^\d{6}$/.test(newPinVal)) {
+          showFeedback('Patient PIN must contain exactly 6 digits.');
+          return;
+        }
+        const patient = state.patients.find((p) => String(p.id) === String(otpSession.targetPatientId));
+        if (!patient) {
+          showFeedback('The Patient account could not be found. Close this window, refresh, and try again.');
+          return;
+        }
+        patient.pin = newPinVal;
+        updatedAccount = true;
+        successTitle = 'Patient PIN Updated';
+        successMessage = `PIN updated for ${patient.name}. Sign in using the new PIN.`;
+      }
+
+      if (!updatedAccount) return;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving new PIN...';
+
+      try {
+        // Save locally first, then wait for Supabase to confirm the cloud write.
+        // Do not show a success message if the cloud update fails.
+        saveStateToStorage(true);
+        await syncStateToCloudStrict();
+
+        // Clear the OTP only after the cloud write has succeeded.
+        otpSession.code = null;
+        otpSession.expiresAt = 0;
         closeForgotPinModal();
-        showToast('Patient PIN Updated', `PIN updated for ${matched.name}.`);
+        showToast(successTitle, successMessage);
+      } catch (error) {
+        console.error('PIN recovery save failed:', error);
+        showFeedback(
+          `PIN was not confirmed in the cloud: ${error.message || 'Unknown save error'}. Check your internet/Supabase Storage settings and try again.`
+        );
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Verify Code & Update PIN';
       }
     }
 
